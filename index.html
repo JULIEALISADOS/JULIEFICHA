@@ -278,8 +278,8 @@
                             <input type="tel" name="telefono" required>
                         </div>
                         <div class="form-group full-width">
-                            <label class="required">CORREO ELECTRÓNICO</label>
-                            <input type="email" name="email" placeholder="ejemplo@correo.com" required>
+                            <label>CORREO ELECTRÓNICO (OPCIONAL)</label>
+                            <input type="email" name="email" placeholder="ejemplo@correo.com" autocapitalize="off" autocorrect="off">
                         </div>
                         <div class="form-group full-width">
                             <label>¿CÓMO NOS CONOCISTE? (OPCIONAL)</label>
@@ -422,7 +422,7 @@
                         <div class="form-group full-width" id="garantiaBox" style="padding:16px; border:1px solid var(--border-gold); border-radius:14px; background:#fff;">
                             <p class="cat-label">GARANTÍA (SEGÚN LA POLÍTICA PUBLICADA EN LA WEB)</p>
                             <p id="garantiaTexto" style="font-size:0.85rem; margin:6px 0 12px;"></p>
-                            <label class="checkbox-container"><input type="checkbox" id="cuidadosCheckbox" required><span class="checkmark"></span><span>Entregué a la clienta las indicaciones de cuidado (champú sin sal, lavado mínimo cada 2 días, evitar piscina, mar, aguas termales y cloro) y le expliqué cómo reclamar la garantía por WhatsApp.</span></label>
+                            <label class="checkbox-container"><input type="checkbox" id="cuidadosCheckbox" required><span class="checkmark"></span><span>Entregué a la clienta las indicaciones de cuidado (champú y productos de pH balanceado, lavado ideal a diario y como mínimo cada 2 días, secado con secador después de cada lavado, evitar piscina, mar, aguas termales y cloro) y le expliqué cómo reclamar la garantía por WhatsApp.</span></label>
                         </div>
                     </div>
                 </section>
@@ -702,7 +702,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=10.3.1"></script>
+    <script type="module" src="js/app.js?v=10.4"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

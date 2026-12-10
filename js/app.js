@@ -9,6 +9,7 @@ import { MODO_ABIERTO, SEDES, telefonoParaWhatsApp, POLITICA_GARANTIA, sumarDias
 import { renderGarantias } from './garantias-ui.js';
 import { renderClinica, abrirClinicaDe } from './historia-ui.js';
 import { initOtp, resetOtp, otpVerificado, getOtpEvidencia, OTP_OBLIGATORIO } from './otp.js';
+import { guardarBorrador, leerBorrador, borrarBorrador, aplicarBorrador, textoOferta } from './borrador.js';
 
 const form = document.getElementById('fichaForm');
 const steps = Array.from(document.querySelectorAll('.step'));
@@ -280,6 +281,7 @@ function logout() {
     if (confirm('¿Cerrar sesión segura?')) {
         localStorage.removeItem('julie_session');
         localStorage.removeItem('julie_tablet_sede');
+        borrarBorrador();
         cerrarSesion().finally(() => window.location.reload());
     }
 }
@@ -419,6 +421,12 @@ window.confirmarEntregaTablet = () => {
     window.__entregaOk = false;
 };
 
+// 10-dic-2026: autoguardado de la ficha a medias (si el iPad se bloquea o iOS cierra la app, no se pierde)
+let __tAuto = null;
+const autoguardar = () => { clearTimeout(__tAuto); __tAuto = setTimeout(() => { if (!isLocked && !window.__fichaGuardada && !document.querySelector('.form-wrapper')?.classList.contains('hidden')) guardarBorrador(form, currentStep); }, 400); };
+['input', 'change', 'click'].forEach((ev) => form?.addEventListener(ev, autoguardar));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !isLocked && !window.__fichaGuardada && !document.querySelector('.form-wrapper')?.classList.contains('hidden')) guardarBorrador(form, currentStep); });
+
 if (nextBtn) nextBtn.addEventListener('click', () => updateStep('next'));
 if (prevBtn) prevBtn.addEventListener('click', () => updateStep('prev'));
 
@@ -430,6 +438,7 @@ function limpiarFormulario() {
     isLocked = false;
     window.isLocked = false;
     window.lastViewedFicha = null;
+    window.__fichaGuardada = false;
     window.currentLastFicha = null;
     window.__idCliente = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)); // 1 formulario = 1 ficha
     destroyPads();
@@ -493,7 +502,17 @@ window.switchTab = function (tab) {
 
         currentStep = 1;
         updateStep('init');
-        loadInitialData();
+        const pendiente = leerBorrador();
+        Promise.resolve(loadInitialData()).finally(() => {
+            if (!pendiente) return;
+            if (confirm(textoOferta(pendiente))) {
+                aplicarBorrador(form, pendiente);
+                currentStep = Math.min(Math.max(parseInt(pendiente.paso) || 1, 1), totalSteps);
+                updateStep('jump');
+            } else {
+                borrarBorrador();
+            }
+        });
     } else if (tab === 'history') {
         // La tablet ve SOLO las fichas de HOY de su sede (lo controla la base); el administrador ve todas.
         const role = localStorage.getItem('julie_role');
@@ -1292,6 +1311,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
             const folio = await insertFicha(dbPayload);
             if (!folio) throw new Error('El servidor no devolvió el folio');
             cleanData.consecutivo = String(folio); // folio REAL asignado por el servidor
+            window.__fichaGuardada = true; borrarBorrador(); // ya quedó guardada en la base: el borrador local sobra (y no se vuelve a crear)
         } catch (dbError) {
             alert('❌ Error al guardar: ' + (dbError.message || dbError) + '\nNo cierres la página: toca Guardar otra vez (no se duplicará la ficha).');
             throw dbError;
