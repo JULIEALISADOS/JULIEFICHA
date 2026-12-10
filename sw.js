@@ -1,4 +1,4 @@
-const CACHE_NAME = 'julie-app-v18.8';
+const CACHE_NAME = 'julie-app-v18.8.1';
 // 19-nov: la instalacion ya no falla si falta UN archivo (antes addAll() cancelaba todo) y no recarga la pagina en medio de una ficha.
 const ASSETS = [
   'index.html',

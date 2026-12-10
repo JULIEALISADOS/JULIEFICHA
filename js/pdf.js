@@ -461,7 +461,9 @@ export async function generatePDF() {
 
         const nombreArchivo = `Ficha_${getVal('nombre_completo').replace(/\s+/g, '_')}_${getVal('consecutivo')}.pdf`;
         // Celular/tablet: doc.save() suele quedar bloqueado. Se comparte o se abre el PDF en otra pestaña.
-        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+        // El iPad (iPadOS 13+) se anuncia como "Macintosh": se reconoce por la pantalla tactil.
+        const esIpad = /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+        if (esIpad || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
             const blob = doc.output('blob');
             const archivo = new File([blob], nombreArchivo, { type: 'application/pdf' });
             if (navigator.canShare && navigator.canShare({ files: [archivo] })) {

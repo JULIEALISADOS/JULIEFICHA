@@ -200,9 +200,17 @@ export function previewVideo(input, containerId) {
     if (!container) return;
     container.innerHTML = '';
     if (input.files && input.files[0]) {
+        // 10-dic (piloto iPad): avisar YA si el video no cabe (limite 50 MB), no al final de la ficha.
+        const mb = input.files[0].size / 1048576;
+        if (mb > 50) {
+            alert(`⚠️ El video pesa ${mb.toFixed(0)} MB y el límite es 50 MB. Grábalo más corto (unos 15 s) o en 1080p (Ajustes > Cámara > Grabar video).`);
+            input.value = '';
+            return;
+        }
         const video = document.createElement('video');
         video.src = URL.createObjectURL(input.files[0]);
         video.controls = true;
+        video.playsInline = true;
         video.style.width = '100%';
         video.style.marginTop = '10px';
         video.style.borderRadius = '8px';
