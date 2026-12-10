@@ -1,6 +1,7 @@
 import { haySesion, cerrarSesion, mfaEstado, mfaInscribir, mfaVerificar, fetchBitacora, fetchSyncDrive, fetchNovedades, fetchNextID, fetchStylists, fetchStylistsSecure, loginUserSecure, verifyAdminPasswordSecure, fetchHistory, getFichaByConsecutivo, deleteFichaDb, deleteStylistDb, addStylistDb, insertFicha, uploadImg, urlsDeFicha, getLastFichaByDoc, updateStylistPassword, updateStylistDb, existeFolioAnterior, consultarFolioAnterior, fetchNotas, agregarNota } from './db.js';
 import { initSignatures, clearSignature, getSignaturePads, loadSignaturesFromData, toggleSignatures, destroyPads } from './signature.js';
 import { generatePDF } from './pdf.js';
+import './recuperar.js'; // 10-dic-2026: recuperar usuario o contraseña
 import { setSede, setHairType, setChip, previewImage, validateStep, monitorMinorSettings, lockForm, initRealtimeValidation } from './ui.js';
 import { initJuliePixel, getMarketingContext } from './pixel-propio.js';
 import { esc, safeId, safeUrl } from './sanitize.js';
