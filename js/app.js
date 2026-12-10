@@ -353,6 +353,8 @@ function updateStep(direction) {
         else saveBtn.classList.toggle('hidden', currentStep !== totalSteps);
     }
     if (prevBtn) prevBtn.classList.toggle('hidden', currentStep === 1);
+    // 10-dic-2026 (Ley 1581): mientras la clienta tiene la tablet (pasos 1 y 6) no ve menú, Historial ni datos de otras clientas
+    document.body.classList.toggle('modo-clienta', !isLocked && (currentStep === 1 || currentStep === 6));
     document.getElementById('progressBar')?.style.setProperty('--progress', (currentStep / totalSteps * 100) + '%');
     document.getElementById('currentStepNum').innerText = currentStep;
     window.scrollTo(0, 0);
@@ -448,6 +450,10 @@ function limpiarFormulario() {
     const fl = document.getElementById('currentFolioNum'); if (fl) fl.innerText = 'se asigna al guardar';
     document.getElementById('alergiasDescGroup')?.classList.add('hidden');
     document.getElementById('clinicalBackgroundArea')?.classList.add('hidden');
+    document.getElementById('motivoVisitaGroup')?.classList.add('hidden');
+    document.getElementById('headerHistoryBtn')?.classList.add('hidden');
+    const vb = document.getElementById('visitTypeBadge'); if (vb) { vb.innerText = 'NUEVA CLIENTE'; vb.className = 'visit-badge'; }
+    window.__olvidarCedula?.();
     document.querySelectorAll('.chip.active, .chip-sm.active, .btn-hair.active, .btn-option.active').forEach((c) => c.classList.remove('active'));
     document.querySelectorAll('.form-group.error, .form-group.valid').forEach((g) => g.classList.remove('error', 'valid'));
     aplicarSedeFija();
@@ -467,6 +473,7 @@ window.switchTab = function (tab) {
     clinicaSection?.classList.add('hidden');
     document.querySelector('.progress-container')?.classList.add('hidden');
     document.querySelector('.btn-back')?.classList.add('hidden');
+    document.body.classList.remove('modo-clienta');
 
     if (tab === 'home') {
         homeSection?.classList.remove('hidden');
@@ -826,6 +833,7 @@ if (docInput) {
         if (!ver) { const m = document.getElementById('motivo_visitaInput'); if (m) m.value = ''; document.querySelectorAll('#motivoVisitaGroup .chip').forEach((c) => c.classList.remove('active')); }
     };
     let ultimaCedula = '';
+    window.__olvidarCedula = () => { ultimaCedula = ''; autollenados = []; window.__visitaN = null; }; // ficha nueva: la misma cédula se vuelve a consultar
     const performCheck = async () => {
         const val = docInput.value.trim();
         if (val === ultimaCedula) return;
@@ -857,8 +865,11 @@ if (docInput) {
             mostrarMotivo(true);
             if (area && bgText) {
                 area.classList.remove('hidden');
-                bgText.innerHTML = `Ya es clienta: <strong>${Number(info.total) || 1}</strong> folio(s). Último: folio #${esc(d.consecutivo)} del ${new Date(d.created_at).toLocaleDateString('es-CO')} (${esc(d.procedimiento || 'sin servicio')}).<br>
-                    Sus datos y antecedentes se llenaron solos: revísalos con ella.<br>
+                const nVisita = (Number(info.total) || 1) + 1;
+                window.__visitaN = nVisita;
+                bgText.innerHTML = `Esta será su <strong>visita ${nVisita}</strong> (${nVisita - 1} folio(s) antes). Último: folio #${esc(d.consecutivo)} del ${new Date(d.created_at).toLocaleDateString('es-CO')} (${esc(d.procedimiento || 'sin servicio')}).<br>
+                    Nombre en ese folio: <strong>${esc(d.nombre_completo || '—')}</strong>. Si no es ella, revisa la cédula del paso 1.<br>
+                    Sus antecedentes (químicos, terapias, alergias) se llenaron solos: revísalos con ella.<br>
                     <button type="button" onclick="consultarFolioPrevio()" style="margin-top:10px; background:var(--gold-dark); color:white; border:none; padding:10px 12px; border-radius:8px; font-size:0.8rem; cursor:pointer; width:100%;">
                         📂 VER HISTORIAL DEL CABELLO
                     </button>`;
@@ -875,7 +886,9 @@ if (docInput) {
     // Garantía o procedimiento nuevo (solo clienta recurrente)
     window.setMotivoVisita = (m) => {
         setChip('motivo_visita', m);
-        setChip('tipo_cliente', 'Recurrente - ' + m);
+        // Secuencia de folios de la misma clienta: visita N y de qué folio viene (queda en la ficha, el historial y el PDF)
+        const dd = window.currentLastFicha;
+        setChip('tipo_cliente', 'Recurrente - ' + m + (dd ? ` · visita ${window.__visitaN || 2} · viene del folio #${dd.consecutivo}` : ''));
         const d = window.currentLastFicha;
         const obs = form.querySelector('[name="observaciones_diagnostico"]');
         if (obs && d) {
@@ -895,12 +908,16 @@ if (docInput) {
             el.value = v;
             autollenados.push({ el, v });
         };
-        poner('nombre_completo', data.nombre_completo);
-        poner('telefono', data.telefono);
-        poner('email', data.email);
-        poner('edad', data.edad);
-        if (data.genero && !document.getElementById('generoInput')?.value) setChip('genero', data.genero);
-        monitorMinorSettings();
+        // 10-dic-2026 (Ley 1581): al poner la cédula la clienta tiene la tablet; sus datos personales NO se llenan solos
+        // (si alguien escribe una cédula ajena vería nombre y teléfono de otra persona). Solo con el botón de la estilista.
+        if (!silencioso) {
+            poner('nombre_completo', data.nombre_completo);
+            poner('telefono', data.telefono);
+            poner('email', data.email);
+            poner('edad', data.edad);
+            if (data.genero && !document.getElementById('generoInput')?.value) setChip('genero', data.genero);
+            monitorMinorSettings();
+        }
 
         const note = `\n[Del folio #${data.consecutivo} del ${new Date(data.created_at).toLocaleDateString('es-CO')}]`;
         if (data.procesos_quimicos) poner('procesos_quimicos', data.procesos_quimicos + note);
@@ -1142,6 +1159,7 @@ window.clearSignature = (type) => clearSignature(type, isLocked);
 window.generatePDF = generatePDF;
 window.resetForm = () => window.location.reload();
 window.goBack = function () {
+    if (document.body.classList.contains('modo-clienta') && !confirm('Esta flecha es para la estilista: sale de la ficha (lo escrito queda guardado para continuar). ¿Salir?')) return;
     if (homeSection && !homeSection.classList.contains('hidden')) {
         if (confirm('¿Salir?')) window.location.reload();
     } else {
@@ -1363,7 +1381,23 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
             });
         }
 
-        // --- LÓGICA DE ENVÍO A WHATSAPP ---
+        // --- COPIA DEL SERVICIO PARA LA CLIENTA (siempre; no es publicidad) ---
+        const btnCopia = document.getElementById('btnCopiaClienta');
+        if (btnCopia) {
+            btnCopia.onclick = async () => {
+                const nombre = String(cleanData.nombre_completo || '').split(' ')[0];
+                const vence = fmtFechaLarga(sumarDias(new Date(), POLITICA_GARANTIA.diasVigencia));
+                const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de hoy en Julie Alisados (folio #${cleanData.consecutivo}, ${cleanData.procedimiento || ''}).\n\nTu garantía vence el ${vence}. Para usarla, escríbenos a este WhatsApp antes de esa fecha con un video de tu cabello.\nCuidados: champú de pH balanceado, lavado ideal a diario (mínimo cada 2 días) y secado con secador después de cada lavado; evita piscina, mar y cloro.\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
+                const compartido = await generatePDF({ texto });
+                // Sin "Compartir" (PC): el PDF se descarga y se abre el chat con el texto para adjuntarlo
+                if (compartido !== true) {
+                    const tel = telefonoParaWhatsApp(cleanData.telefono, cleanData.sede);
+                    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto + '\n\n(Te adjuntamos el PDF.)')}`, '_blank');
+                }
+            };
+        }
+
+        // --- RECOMENDACIONES DE POSCUIDADO (solo si aceptó novedades) ---
         const btnWA = document.getElementById('btnSendWhatsApp');
         // Recomendar productos por WhatsApp es mensaje comercial: solo si la clienta marcó "novedades" y no es menor.
         const quiereNovedades = !!cleanData.autoriza_marketing && !isMinor;
@@ -1376,17 +1410,17 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
                 const folio = cleanData.consecutivo;
                 const tel = telefonoParaWhatsApp(cleanData.telefono, cleanData.sede);
                 
+                // 10-dic-2026: solo productos de casa publicados en juliealisados.com/linea-cuidado.html [V en vivo].
+                // NUNCA productos profesionales (R.C.P., Reposición de Aminoácidos, alisadores): al público solo hidratación, nutrición y poscuidado.
                 let reco = "";
-                if (cleanData.porosidad === 'Alta') reco += "• Mascarilla Oro Líquido o R.C.P Profesional\n";
-                if (cleanData.elasticidad === 'Baja') reco += "• Reposición de Aminoácidos y Ampolla S.O.S\n";
-                if (cleanData.piel_cabelluda === 'Seca' || cleanData.piel_cabelluda === 'Grasa') reco += "• Shampoo Extractos Naturales (12 Extractos)\n";
-                
-                if (!reco) reco = "• Línea de Argán (Shampoo + Acondicionador)\n• Termoprotector con Perfume Capilar\n";
-                reco += "• Aceite Reparador de Argán (para sellar puntas)";
+                if (cleanData.porosidad === 'Alta') reco += "• Mascarilla Oro Líquido\n";
+                if (cleanData.elasticidad === 'Baja') reco += "• Ampolla S.O.S\n";
+                if (/^(Sec|Gras)/i.test(cleanData.piel_cabelluda || '')) reco += "• Shampoo Extractos Naturales\n";
+                if (!reco) reco = "• Línea de Argán (Shampoo + Acondicionador)\n• Termoprotector\n";
+                reco += "• Aceite de Argán (para sellar puntas)";
 
-                const message = `Hola *${nombre}*, ¡gracias por elegir Julie Alisados! ✨%0A%0ASegún tu diagnóstico capilar de hoy (Folio *#${folio}*), te recomendamos los siguientes productos originales para mantener tu liso impecable y sano:%0A%0A${reco.replace(/\n/g, '%0A')}%0A%0APuedes pedirlos con *envío nacional* aquí: https://wa.me/573043588180%0A%0A¡Fue un gusto atenderte! 💖`;
-                
-                window.open(`https://wa.me/${tel}?text=${message}`, '_blank');
+                const texto = `Hola ${nombre}, ¡gracias por elegir Julie Alisados! ✨\n\nSegún tu diagnóstico capilar de hoy (folio #${folio}), para cuidar tu cabello en casa te recomendamos:\n\n${reco}\n\nLos ves aquí: https://juliealisados.com/linea-cuidado.html\nO pídelos por este WhatsApp.\n\nSi no quieres recibir recomendaciones, escribe BAJA. 💖`;
+                window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`, '_blank');
             };
         }
 

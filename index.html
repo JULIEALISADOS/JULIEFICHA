@@ -123,7 +123,7 @@
                         <h1>FICHA TÉCNICA JULIE</h1>
                         <p>Diagnóstico Profesional Capilar</p>
                     </div>
-                    <span class="version-badge">beta 19-nov</span>
+                    <span class="version-badge">v18.10 · 10-dic</span>
                 </div>
                 <div class="header-actions">
                     <button type="button" id="headerHistoryBtn" class="btn-refresh hidden" onclick="triggerQuickHistory()" title="Ver Historial de la Cliente" style="background:var(--gold-primary); color:white; border:none;">
@@ -240,18 +240,6 @@
                             <label class="required">NUMERO DE DOCUMENTO</label>
                             <input type="number" name="numero_documento" id="docNumberInput" required enterkeyhint="next">
                         </div>
-                        <div id="clinicalBackgroundArea" class="form-group full-width hidden clinical-bg-card">
-                            <h4 style="color: var(--gold-dark); margin-bottom: 5px;"><i data-lucide="user-check"></i> CLIENTE RECURRENTE</h4>
-                            <p id="backgroundText" style="font-size:0.85rem; margin-bottom:10px;"></p>
-                        </div>
-                        <div id="motivoVisitaGroup" class="form-group full-width hidden">
-                            <label class="required">¿ES GARANTÍA O NUEVO PROCEDIMIENTO?</label>
-                            <input type="hidden" id="motivo_visitaInput">
-                            <div class="chip-group">
-                                <button type="button" class="chip" onclick="setMotivoVisita('Garantía')">Garantía</button>
-                                <button type="button" class="chip" onclick="setMotivoVisita('Nuevo procedimiento')">Nuevo procedimiento</button>
-                            </div>
-                        </div>
                         <div class="form-group full-width">
                             <label class="required">EDAD (AÑOS)</label>
                             <input type="number" name="edad" id="edadInput" required min="1" max="110">
@@ -306,6 +294,19 @@
                     <div class="part-pill part-estilista">PARTE 2 · ESTILISTA</div>
                     <h2 class="section-title">DIAGNÓSTICO TÉCNICO</h2>
                     <div class="form-grid">
+                        <!-- 10-dic-2026: la clienta recurrente se le muestra SOLO a la estilista (paso 2), nunca a la clienta en el paso 1 (Ley 1581) -->
+                        <div id="clinicalBackgroundArea" class="form-group full-width hidden clinical-bg-card">
+                            <h4 style="color: var(--gold-dark); margin-bottom: 5px;"><i data-lucide="user-check"></i> CLIENTE RECURRENTE</h4>
+                            <p id="backgroundText" style="font-size:0.85rem; margin-bottom:10px;"></p>
+                        </div>
+                        <div id="motivoVisitaGroup" class="form-group full-width hidden">
+                            <label class="required">¿ES GARANTÍA O NUEVO PROCEDIMIENTO?</label>
+                            <input type="hidden" id="motivo_visitaInput">
+                            <div class="chip-group">
+                                <button type="button" class="chip" onclick="setMotivoVisita('Garantía')">Garantía</button>
+                                <button type="button" class="chip" onclick="setMotivoVisita('Nuevo procedimiento')">Nuevo procedimiento</button>
+                            </div>
+                        </div>
                         <div class="form-group full-width">
                             <h3 class="subsection-title">2.1 PATRÓN DE RIZO</h3>
                             <p class="part-hint" style="margin:0 0 8px;">Toca el dibujo que más se parece a un mechón de su cabello natural (sin planchar).</p>
@@ -377,6 +378,8 @@
                             <input type="hidden" name="procedimiento" id="procedimientoInput" required>
                             <div class="chip-group-mini">
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Alisado Saludable', true)">Alisado Saludable</button>
+                                <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Alisado Classic', true)">Alisado Classic</button>
+                                <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Alisado Afro', true)">Alisado Afro</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Alisado Light', true)">Alisado Light</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Retoque de Raíz', true)">Retoque de Raíz</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Balaca', true)">Balaca</button>
@@ -391,6 +394,8 @@
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Ozonoterapia', true)">Ozonoterapia</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Relleno Molecular', true)">Relleno Molecular</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Hidratación S.O.S', true)">Hidratación S.O.S</button>
+                                <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Vita Plus', true)">Vita Plus</button>
+                                <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Proteína Gold', true)">Proteína Gold</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Corte de Puntas', true)">Corte de Puntas</button>
                                 <button type="button" class="chip-sm" onclick="setChip('procedimiento', 'Repolarización', true)">Repolarización</button>
                             </div>
@@ -619,8 +624,13 @@
             <p style="color: #666; margin-bottom: 25px; font-size: 0.9rem;">El diagnóstico y el consentimiento han sido registrados correctamente en JulieApp.</p>
             
             <div style="display: flex; flex-direction: column; gap: 12px;">
-                <button id="btnSendWhatsApp" class="btn-primary" style="background: #25D366; border: none; display: flex; align-items: center; justify-content: center; gap: 10px; height: 55px; font-size: 1rem; border-radius: 12px; font-weight: bold; cursor: pointer; color: white; width: 100%;">
-                    <i data-lucide="message-circle"></i> ENVIAR AL WHATSAPP CLIENTE
+                <!-- 10-dic-2026: copia del servicio (siempre): PDF + garantía + cuidados. No es publicidad. -->
+                <button id="btnCopiaClienta" class="btn-primary" style="background: #25D366; border: none; display: flex; align-items: center; justify-content: center; gap: 10px; height: 55px; font-size: 1rem; border-radius: 12px; font-weight: bold; cursor: pointer; color: white; width: 100%;">
+                    <i data-lucide="file-check"></i> ENVIAR COPIA A LA CLIENTA (PDF)
+                </button>
+                <!-- Recomendaciones de poscuidado: solo si la clienta aceptó novedades -->
+                <button id="btnSendWhatsApp" class="btn-secondary" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 45px; font-size: 0.85rem; border-radius: 12px; cursor: pointer; width: 100%;">
+                    <i data-lucide="message-circle"></i> RECOMENDACIONES DE POSCUIDADO
                 </button>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <button onclick="window.generatePDF()" class="btn-secondary btn-pdf-modal" id="modalPdfBtn" style="height: 45px; font-size: 0.8rem; border-radius: 10px;">
@@ -702,7 +712,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=10.4"></script>
+    <script type="module" src="js/app.js?v=10.5"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

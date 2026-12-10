@@ -1,7 +1,7 @@
 import { sedePorNombre, POLITICA_GARANTIA, sumarDias, fmtFechaLarga } from './config.js';
 import { getSignaturePads } from './signature.js';
 
-export async function generatePDF() {
+export async function generatePDF(opciones = {}) {
     const pdfBtn = document.getElementById('pdfBtn');
     if (pdfBtn) {
         pdfBtn.disabled = true;
@@ -467,7 +467,10 @@ export async function generatePDF() {
             const blob = doc.output('blob');
             const archivo = new File([blob], nombreArchivo, { type: 'application/pdf' });
             if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-                try { await navigator.share({ files: [archivo], title: nombreArchivo }); return; }
+                // Copia para la clienta: el iPad abre "Compartir" con el PDF y el texto; la estilista elige WhatsApp y el chat de la clienta
+                const datos = { files: [archivo], title: nombreArchivo };
+                if (opciones.texto) datos.text = opciones.texto;
+                try { await navigator.share(datos); return true; }
                 catch (e) { if (e && e.name === 'AbortError') return; }
             }
             const u = URL.createObjectURL(blob);
