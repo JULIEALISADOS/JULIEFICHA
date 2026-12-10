@@ -7,6 +7,7 @@ import { initJuliePixel, getMarketingContext } from './pixel-propio.js';
 import { esc, safeId, safeUrl } from './sanitize.js';
 import { MODO_ABIERTO, SEDES, telefonoParaWhatsApp, POLITICA_GARANTIA, sumarDias, fmtFechaLarga } from './config.js';
 import { renderGarantias } from './garantias-ui.js';
+import { garantiaDeFicha } from './garantia.js';
 import { renderClinica, abrirClinicaDe } from './historia-ui.js';
 import { initOtp, resetOtp, otpVerificado, getOtpEvidencia, OTP_OBLIGATORIO } from './otp.js';
 import { guardarBorrador, leerBorrador, borrarBorrador, aplicarBorrador, textoOferta } from './borrador.js';
@@ -360,10 +361,8 @@ function updateStep(direction) {
     window.scrollTo(0, 0);
 
     if (currentStep === 5 || currentStep === 6) {
-        const vence = sumarDias(new Date(), POLITICA_GARANTIA.diasVigencia);
-        const gt = document.getElementById('garantiaTexto');
-        if (gt) gt.textContent = `La garantía dura ${POLITICA_GARANTIA.diasVigencia} días calendario desde hoy y vence el ${fmtFechaLarga(vence)}. Cubre defectos del procedimiento o de los productos en nuestros locales; no cubre las exclusiones de la política.`;
-        if (currentStep === 6) pintarResumenFirma(fmtFechaLarga(vence));
+        const g = pintarGarantia();
+        if (currentStep === 6) pintarResumenFirma(g.corto);
     }
     if (currentStep === 5 || currentStep === 6) {
         // Marketing: AddPaymentInfo en TikTok al llegar a firmas
@@ -385,6 +384,20 @@ function updateStep(direction) {
     }
 }
 
+// 10-dic-2026: garantía según el servicio y la política publicada (alisado 20 días, terapias 7; si es visita de garantía, la del folio de origen)
+function garantiaActual() {
+    const proc = document.getElementById('procedimientoInput')?.value || '';
+    const esGarantia = (document.getElementById('motivo_visitaInput')?.value || '') === 'Garantía';
+    return garantiaDeFicha(proc, esGarantia ? window.currentLastFicha : null);
+}
+function pintarGarantia() {
+    const g = garantiaActual();
+    const gt = document.getElementById('garantiaTexto');
+    if (gt) gt.innerHTML = esc(g.texto) + ' Cubre defectos del procedimiento o de los productos en nuestros locales; no cubre las exclusiones de la política.' + (g.avisos.length ? `<br><strong style="color:#c0392b;">⚠️ ${g.avisos.map(esc).join('<br>⚠️ ')}</strong>` : '');
+    return g;
+}
+document.getElementById('step5')?.addEventListener('click', () => setTimeout(pintarGarantia, 0));
+
 window.verHistoriaClinica = (doc) => { abrirClinicaDe(doc); switchTab('clinica'); };
 
 // Resumen que la clienta lee antes de firmar al final (lo acordado con la estilista)
@@ -404,7 +417,7 @@ function pintarResumenFirma(venceTxt) {
         fila('Estilista', estilista) +
         fila('Procedimiento', v('procedimientoInput').split(',').map(s => s.trim()).filter(Boolean).join(' · ')) +
         fila('Objetivo de liso acordado', v('porcentajeInput')) +
-        fila('Garantía vence', venceTxt) +
+        fila('Garantía', venceTxt) +
         (alertas.length ? `<div class="rf-alerta">Declaraste: ${esc(alertas.join(' · '))}. Tu estilista lo tuvo en cuenta.</div>` : '');
 }
 
@@ -896,6 +909,11 @@ if (docInput) {
             obs.value = obs.value.replace(marca, '');
             if (m === 'Garantía') obs.value = marca + obs.value;
         }
+        // Política publicada: fuera de plazo no se procesa; la re-aplicación de alisado nunca antes de 8 días
+        if (m === 'Garantía' && d) {
+            const g = garantiaDeFicha('', d);
+            alert('GARANTÍA DEL FOLIO #' + d.consecutivo + '\n\n' + g.texto + (g.avisos.length ? '\n\n⚠️ ' + g.avisos.join('\n⚠️ ') : ''));
+        }
     };
 
     // Lógica de Importación de Datos Previos (silencioso = automático al poner la cédula; solo llena campos vacíos)
@@ -1286,7 +1304,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         const huella = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(b => b.toString(16).padStart(2, '0')).join('');
         const marcado = (id) => !!document.getElementById(id)?.checked;
         cleanData.consent_evidencia = JSON.stringify({
-            version_texto: '2026-11-19-v2-borrador-pendiente-abogado',
+            version_texto: '2026-12-10-v3-garantia-por-servicio-pendiente-abogado',
             huella_texto_sha256: await huella(textoConsent),
             fecha_hora_iso: new Date().toISOString(),
             dispositivo: navigator.userAgent,
@@ -1297,7 +1315,8 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
                 datos_personales_y_salud: marcado('datosCheckbox'),
                 acuerdo_firma_electronica: marcado('acuerdoFirmaCheckbox'),
                 cuidados_entregados: marcado('cuidadosCheckbox'),
-                garantia_vence_iso: sumarDias(new Date(), POLITICA_GARANTIA.diasVigencia).toISOString(),
+                garantia_vence_iso: garantiaActual().venceIso,
+                garantia_texto: garantiaActual().texto,
                 marketing_whatsapp_correo: marcado('marketingCheckbox') && !isMinor,
                 fotos_publicidad: marcado('photoPublicCheckbox') && !isMinor
             }
@@ -1381,13 +1400,15 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
             });
         }
 
+        const garantiaGuardada = garantiaActual(); // se calcula al guardar, antes de limpiar el formulario
         // --- COPIA DEL SERVICIO PARA LA CLIENTA (siempre; no es publicidad) ---
         const btnCopia = document.getElementById('btnCopiaClienta');
         if (btnCopia) {
             btnCopia.onclick = async () => {
                 const nombre = String(cleanData.nombre_completo || '').split(' ')[0];
-                const vence = fmtFechaLarga(sumarDias(new Date(), POLITICA_GARANTIA.diasVigencia));
-                const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de hoy en Julie Alisados (folio #${cleanData.consecutivo}, ${cleanData.procedimiento || ''}).\n\nTu garantía vence el ${vence}. Para usarla, escríbenos a este WhatsApp antes de esa fecha con un video de tu cabello.\nCuidados: champú de pH balanceado, lavado ideal a diario (mínimo cada 2 días) y secado con secador después de cada lavado; evita piscina, mar y cloro.\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
+                // Textos pegados a https://juliealisados.com/politica-garantia.html (leída en vivo 10-dic-2026)
+                const g = garantiaGuardada;
+                const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de hoy en Julie Alisados (folio #${cleanData.consecutivo}, ${cleanData.procedimiento || ''}).\n\nGarantía: ${g.corto}.\nPara solicitarla, escríbenos a este WhatsApp dentro de ese plazo con un video de tu cabello recién lavado y secado con secador, sin plancha, y cuéntanos qué productos usaste.\n\nCuidados: champú y productos sin sal y de pH balanceado; lava tu cabello como mínimo cada 2 días (lo ideal es a diario) y sécalo con secador después de cada lavado; no duermas con el cabello mojado; evita piscina, mar, aguas termales, agua muy caliente y cloro.\n\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
                 const compartido = await generatePDF({ texto });
                 // Sin "Compartir" (PC): el PDF se descarga y se abre el chat con el texto para adjuntarlo
                 if (compartido !== true) {

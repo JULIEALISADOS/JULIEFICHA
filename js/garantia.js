@@ -49,6 +49,60 @@ export function validarReaplicacion(fechaServicio, fechaReaplicacion) {
     return { ok: true, motivo: '' };
 }
 
+// ---- 10-dic-2026: garantia SEGUN EL SERVICIO, pegada a https://juliealisados.com/politica-garantia.html (leida en vivo) ----
+// Alisados progresivos: 20 dias. Terapias disciplinantes (terapias-disciplinantes.html), hidratantes y nutritivas: 7 dias.
+// Lo que la web no menciona (restauradoras R.C.P./Emulsion Zero, Balaca, corte, repolarizacion) NO se inventa: se dice que no tiene plazo publicado.
+export const SERVICIOS_ALISADO = ['Alisado Saludable', 'Alisado Classic', 'Alisado Afro', 'Alisado Light', 'Retoque de Raíz'];
+export const SERVICIOS_TERAPIA_7 = ['Reposición Aminoácidos', 'RE-CODE', 'Biocomplex', 'Choco Fix', 'Hidra-Complex', 'Hidra-Hair', 'Ozonoterapia', 'Relleno Molecular', 'Hidratación S.O.S', 'Vita Plus', 'Proteína Gold'];
+const lista = (p) => String(p || '').split(',').map((s) => s.trim()).filter(Boolean);
+const fmt = (d) => new Date(d).toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' });
+
+/** Dias de garantia que da la politica publicada a un procedimiento (el mayor si hay varios); null si la web no fija plazo. */
+export function diasGarantiaDe(procedimiento) {
+    const l = lista(procedimiento);
+    if (l.some((s) => SERVICIOS_ALISADO.includes(s))) return P.diasVigencia;
+    if (l.some((s) => SERVICIOS_TERAPIA_7.includes(s))) return P.diasTerapias;
+    return null;
+}
+
+/**
+ * Garantia de la ficha que se esta llenando.
+ * origen = folio anterior cuando la visita ES una garantia ({ consecutivo, created_at, procedimiento }): no abre garantia nueva.
+ * Devuelve { texto, corto, venceIso, avisos[] }.
+ */
+export function garantiaDeFicha(procedimiento, origen = null, hoy = new Date()) {
+    if (origen) {
+        const d = diasGarantiaDe(origen.procedimiento);
+        const base = soloFecha(origen.created_at);
+        if (!d) return { texto: `Esta visita es la garantía del folio #${origen.consecutivo}. La política publicada no fija plazo de garantía para ese servicio (${origen.procedimiento || '—'}).`, corto: `Garantía del folio #${origen.consecutivo}`, venceIso: null, avisos: [] };
+        const vence = sumarDias(base, d);
+        const avisos = [];
+        if (soloFecha(hoy) > vence) avisos.push(`Fuera de plazo: la garantía del folio #${origen.consecutivo} venció el ${fmt(vence)} (${d} días). Según la política publicada no se procesa.`);
+        if (d === P.diasVigencia && soloFecha(hoy) < sumarDias(base, P.diasMinimosReaplicacion)) avisos.push(`La re-aplicación nunca se hace antes de ${P.diasMinimosReaplicacion} días del servicio original: desde el ${fmt(sumarDias(base, P.diasMinimosReaplicacion))}.`);
+        return {
+            texto: `Esta visita es la garantía del folio #${origen.consecutivo}. No abre una garantía nueva: sigue la del folio #${origen.consecutivo} (${d} días calendario), vigente hasta el ${fmt(vence)}.`,
+            corto: `Garantía del folio #${origen.consecutivo}, vigente hasta el ${fmt(vence)}`,
+            venceIso: vence.toISOString(), avisos
+        };
+    }
+    const l = lista(procedimiento);
+    const alis = l.filter((s) => SERVICIOS_ALISADO.includes(s));
+    const ter = l.filter((s) => SERVICIOS_TERAPIA_7.includes(s));
+    const otros = l.filter((s) => !SERVICIOS_ALISADO.includes(s) && !SERVICIOS_TERAPIA_7.includes(s));
+    const partes = []; const cortos = []; let venceMax = null;
+    const poner = (servs, dias, nombre) => {
+        const v = sumarDias(soloFecha(hoy), dias);
+        if (!venceMax || v > venceMax) venceMax = v;
+        partes.push(`${nombre} (${servs.join(', ')}): ${dias} días calendario desde hoy, hasta el ${fmt(v)}.`);
+        cortos.push(`${servs.join(', ')}: hasta el ${fmt(v)}`);
+    };
+    if (alis.length) poner(alis, P.diasVigencia, 'Alisado');
+    if (ter.length) poner(ter, P.diasTerapias, 'Terapia');
+    if (otros.length) { partes.push(`${otros.join(', ')}: la política publicada no fija un plazo de garantía para este servicio.`); cortos.push(`${otros.join(', ')}: sin plazo publicado`); }
+    if (!l.length) partes.push('Elige el procedimiento para ver la garantía que da la política publicada.');
+    return { texto: partes.join(' '), corto: cortos.join(' · ') || '—', venceIso: venceMax ? venceMax.toISOString() : null, avisos: [] };
+}
+
 /** Evalua la lista de verificacion de la solicitud y sugiere el siguiente estado; la decision final es de la administradora. */
 export function evaluarSolicitud({ fechaServicio, fechaSolicitud, videoRecibido, exclusiones = [], lavadoResultado = null }) {
     if (!solicitudEnPlazo(fechaServicio, fechaSolicitud)) return { estado: 'rechazada_fuera_de_plazo', cobro: 0 };

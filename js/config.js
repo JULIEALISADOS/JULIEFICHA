@@ -15,8 +15,9 @@ export const OTP_OBLIGATORIO = false;
 // Si la web cambia, se cambia SOLO aqui y el modulo de garantias, el consentimiento y el PDF quedan alineados.
 export const POLITICA_GARANTIA = {
     url: 'https://juliealisados.com/politica-garantia.html',
-    verificadaWeb: '2026-11-18',
-    diasVigencia: 20,            // dias calendario desde la fecha del procedimiento; despues no se procesan solicitudes
+    verificadaWeb: '2026-12-10',
+    diasVigencia: 20,            // ALISADOS PROGRESIVOS: dias calendario desde la fecha del procedimiento; despues no se procesan solicitudes
+    diasTerapias: 7,             // TERAPIAS disciplinantes, hidratantes y nutritivas (seccion "Garantia — Terapias Capilares" de la web, leida 10-dic-2026)
     diasMinimosReaplicacion: 8,  // la reaplicacion nunca antes de 8 dias del servicio original y dentro de la vigencia
     valorLavadoTecnicoCOP: 20000, // si el lavado en sede muestra que el problema es de cuidados
     whatsapp: '304 358 8180',
