@@ -587,3 +587,6 @@ td {
 /* ===== 24-nov: técnica Completa / Mixta ===== */
 .tecnica-hint { font-size:0.75rem; color:#777; margin-top:4px; }
 .btn-hair.rizo-btn.active { background:#fff0f7; color:#111; border-color:var(--gold-primary); box-shadow:0 0 0 2px rgba(255,61,154,0.35); }
+
+/* 11-dic-2026: sin cuadros vacíos grandes cuando no hay video ni fotos extra */
+#previewVideo:empty, #previewExtra:empty { display: none; }

@@ -365,6 +365,7 @@ function updateStep(direction) {
     if (currentStep === 5 || currentStep === 6) {
         const g = pintarGarantia();
         if (currentStep === 6) pintarResumenFirma(g.corto);
+        if (currentStep === 5) pintarBotonFirmaHoy();
     }
     if (currentStep === 5 || currentStep === 6) {
         // Marketing: AddPaymentInfo en TikTok al llegar a firmas
@@ -413,6 +414,51 @@ function planAcordado() {
 }
 window.planAcordado = planAcordado;
 
+// 11-dic: botones que llenan los cuadros de texto (menos escribir en el iPad)
+window.agregarTexto = (name, txt, esTiempo = false) => {
+    const el = document.querySelector(`[name="${name}"]`);
+    if (!el || el.readOnly || el.disabled) return;
+    const actual = el.value.trim();
+    if (/^ningun/i.test(txt)) el.value = txt;
+    else if (esTiempo) el.value = actual && !/^ningun/i.test(actual) ? `${actual} ${txt}` : actual;
+    else el.value = !actual || /^ningun/i.test(actual) ? txt : `${actual}, ${txt}`;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.closest('.form-group')?.classList.remove('error');
+};
+
+// 11-dic: firma de la estilista guardada SOLO en esta tableta y SOLO por hoy (un toque en las fichas siguientes del turno)
+const claveFirmaHoy = (nombre) => `julie_firma_${new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}_${nombre}`;
+function nombreEstilista() { const s = document.getElementById('responsableInput'); return s && s.selectedIndex > 0 ? s.options[s.selectedIndex].text : ''; }
+function pintarBotonFirmaHoy() {
+    const btn = document.getElementById('btnFirmaHoy');
+    if (!btn) return;
+    const n = nombreEstilista();
+    let hay = false;
+    try { hay = !!(n && localStorage.getItem(claveFirmaHoy(n))); } catch (e) { hay = false; }
+    btn.classList.toggle('hidden', !hay || isLocked);
+    btn.textContent = `Usar la firma de hoy de ${n}`;
+}
+window.usarFirmaHoy = () => {
+    const n = nombreEstilista();
+    let url = null;
+    try { url = localStorage.getItem(claveFirmaHoy(n)); } catch (e) { url = null; }
+    const { padTech } = getSignaturePads();
+    const c = document.getElementById('signature-pad-tecnico');
+    if (!url || !padTech || !c) return;
+    padTech.clear();
+    padTech.fromDataURL(url, { ratio: Math.max(window.devicePixelRatio || 1, 1), width: c.offsetWidth, height: c.offsetHeight });
+};
+function guardarFirmaHoy(dataUrl) {
+    const n = nombreEstilista();
+    if (!n || !dataUrl) return;
+    try {
+        const hoy = claveFirmaHoy('');
+        Object.keys(localStorage).filter((k) => k.startsWith('julie_firma_') && !k.startsWith(hoy)).forEach((k) => localStorage.removeItem(k)); // borra las de otros días
+        localStorage.setItem(claveFirmaHoy(n), dataUrl);
+    } catch (e) { /* sin espacio: se firma a mano */ }
+}
+document.getElementById('responsableInput')?.addEventListener('change', pintarBotonFirmaHoy);
+
 // Resumen que la clienta lee antes de firmar al final (lo acordado con la estilista)
 function pintarResumenFirma(venceTxt) {
     const box = document.getElementById('resumenFirma');
@@ -425,6 +471,14 @@ function pintarResumenFirma(venceTxt) {
     if (v('alergiasInput') === 'Si') alertas.push('Alergias a productos' +(document.querySelector('[name="alergias_descripcion"]')?.value ? ': ' + document.querySelector('[name="alergias_descripcion"]').value : ''));
     const fila = (k, val) => `<div class="rf-fila"><span>${k}</span><strong>${esc(val || '—')}</strong></div>`;
     const plan = planAcordado();
+    // 11-dic: la clienta ya no repite lo que la estilista anotó: "¿químicos previos?" se marca solo (ella puede cambiarlo)
+    if (!v('consentQuimicosInput')) {
+        const pq = (document.querySelector('[name="procesos_quimicos"]')?.value || '').trim();
+        if (pq) window.setChip('consentQuimicos', /^ningun/i.test(pq) ? 'No' : 'Si');
+    }
+    // 11-dic: los bloques visibles se numeran seguidos (antes saltaba de 3 a 5 si no se usa el código)
+    let nBloque = 0;
+    document.querySelectorAll('#step6 .firma-bloque').forEach((b) => { const s = b.querySelector('.fb-titulo span'); if (s && b.offsetParent !== null && !b.classList.contains('hidden')) s.textContent = String(++nBloque); });
     // 11-dic: el punto 8 del consentimiento dice lo que la clienta declaró (antes decía "sin alergias" aunque las tuviera)
     const txt8 = document.getElementById('consentAlergiasTxt');
     if (txt8) {
@@ -1300,8 +1354,17 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         // Técnica: Completa / Mixta (obligatorio) + productos y notas (opcional) en el mismo campo
         const tecTipo = document.getElementById('tecnicaInput')?.value || '';
         const tecNotas = (cleanData.tecnica_utilizada || '').trim();
-        cleanData.tecnica_utilizada = [tecTipo ? `Técnica ${tecTipo}` : '', tecNotas].filter(Boolean).join(' — ');
-        
+        // 11-dic: plancha y lote (sin columnas nuevas: van en el texto de la técnica)
+        const pasadas = (document.getElementById('pasadasInput')?.value || '').trim();
+        const temp = document.getElementById('tempInput')?.value || '';
+        const lote = (document.getElementById('loteInput')?.value || '').trim().toUpperCase();
+        const plancha = [pasadas ? `Plancha: ${pasadas} pasadas` : '', temp ? `${pasadas ? 'a' : 'Plancha a'} ${temp} °C` : '', lote ? `Lote: ${lote}` : ''].filter(Boolean).join(' ').replace(' Lote:', ' · Lote:');
+        cleanData.tecnica_utilizada = [tecTipo ? `Técnica ${tecTipo}` : '', plancha, tecNotas].filter(Boolean).join(' — ');
+        // 11-dic: heridas en el cuero cabelludo (sin columna nueva: encabeza las observaciones del cuero)
+        const heridas = document.getElementById('heridasInput')?.value || '';
+        if (heridas) cleanData.observaciones_cuero = [`Heridas o irritación: ${heridas === 'Si' ? 'Sí' : 'No'}`, (cleanData.observaciones_cuero || '').trim()].filter(Boolean).join('. ');
+        delete cleanData.heridas_cuero;
+
         // --- INTEGRACIÓN CRM & MARKETING ---
         const marketing = getMarketingContext();
         cleanData.utm_source = marketing.utm_source;
@@ -1343,6 +1406,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         // Firmas
         cleanData.firma_cliente = padClient.toDataURL();
         cleanData.firma_tecnico = padTech.toDataURL();
+        guardarFirmaHoy(cleanData.firma_tecnico);
         if (isMinor && padTutor) {
             cleanData.firma_tutor_legal = padTutor.toDataURL();
             cleanData.nombre_tutor = document.getElementById('tutorNameInput')?.value || '---';
@@ -1356,7 +1420,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         const huella = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(b => b.toString(16).padStart(2, '0')).join('');
         const marcado = (id) => !!document.getElementById(id)?.checked;
         cleanData.consent_evidencia = JSON.stringify({
-            version_texto: '2026-12-11-v4-precio-y-alergias-pendiente-abogado',
+            version_texto: '2026-12-11-v5-numeracion-1-a-9-pendiente-abogado',
             plan_acordado: (() => { const p = planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo, texto_visto: document.getElementById('resumenFirma')?.innerText || '' }; })(),
             tiempos: { inicio_diagnostico_iso: document.getElementById('horaInicioInput')?.value || null, firma_clienta_iso: new Date().toISOString() },
             huella_texto_sha256: await huella(textoConsent),

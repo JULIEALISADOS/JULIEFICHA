@@ -30,19 +30,24 @@ export function setChip(p, v, multi = false) {
 
     const container = input.closest('.form-group') || input.closest('.form-grid > div');
     if (container) {
+        // 11-dic: se compara sin tildes ni guiones suaves ("Sí" = "Si", "Ozono­terapia" = "Ozonoterapia")
+        const norm = (s) => String(s || '').replace(/­/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
         container.querySelectorAll('.chip, .chip-sm').forEach(c => {
-            const text = (c.innerText || '').trim();
+            if (c.getAttribute('onclick')?.includes('agregarTexto')) return; // botones de llenar texto, no de elegir
+            const text = norm(c.querySelector('strong')?.innerText || c.innerText); // chips con descripción: cuenta la palabra en negrita
             if (multi) {
-                const vals = input.value.split(',').map(x => x.trim());
+                const vals = input.value.split(',').map(norm);
                 c.classList.toggle('active', vals.includes(text));
             } else {
-                c.classList.toggle('active', text.toLowerCase() === v.toLowerCase());
+                c.classList.toggle('active', text === norm(v));
             }
         });
     }
-    
+
     // Si dice que tiene alergias, aparece el campo para describirlas
     if (p === 'alergias') document.getElementById('alergiasDescGroup')?.classList.toggle('hidden', input.value !== 'Si');
+    // 11-dic: heridas en el cuero cabelludo = aviso a la estilista
+    if (p === 'heridas') document.getElementById('heridasAviso')?.classList.toggle('hidden', input.value !== 'Si');
 
     const group = input.closest('.form-group');
     if (group && input.value) group.classList.remove('error');
