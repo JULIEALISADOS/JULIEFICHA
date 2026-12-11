@@ -334,7 +334,7 @@ function updateStep(direction) {
         if ((currentStep === 1 || currentStep === 5) && !isLocked && !window.__entregaOk) {
             const aClienta = currentStep === 5;
             document.getElementById('handoffTitulo').textContent = aClienta ? 'Diagnóstico y procedimiento listos' : '¡Gracias! Tus datos están listos';
-            document.getElementById('handoffTexto').textContent = aClienta ? 'Devuelve la tablet a la clienta para que revise su plan, confirme con el código y firme.' : 'Ahora entrega la tablet a tu estilista para continuar con el diagnóstico de tu cabello.';
+            document.getElementById('handoffTexto').textContent = aClienta ? (OTP_OBLIGATORIO ?'Devuelve la tablet a la clienta para que revise su plan, confirme con el código y firme.' : 'Devuelve la tablet a la clienta para que revise su plan y firme.') : 'Ahora entrega la tablet a tu estilista para continuar con el diagnóstico de tu cabello.';
             document.getElementById('handoffBoton').textContent = aClienta ? 'Soy la clienta · Revisar y firmar' : 'Soy la estilista · Continuar';
             document.getElementById('handoffModal')?.classList.remove('hidden');
             return;
@@ -364,7 +364,7 @@ function updateStep(direction) {
 
     if (currentStep === 5 || currentStep === 6) {
         const g = pintarGarantia();
-        if (currentStep === 6) pintarResumenFirma(g.corto);
+        if (currentStep === 6) pintarResumenFirma(g.corto);
     }
     if (currentStep === 5 || currentStep === 6) {
         // Marketing: AddPaymentInfo en TikTok al llegar a firmas
@@ -446,6 +446,14 @@ function pintarResumenFirma(venceTxt) {
         const pq = (document.querySelector('[name="procesos_quimicos"]')?.value || '').trim();
         if (pq) window.setChip('consentQuimicos', /^ningun/i.test(pq) ? 'No' : 'Si');
     }
+    // 11-dic (prueba como clienta): menor de edad = sin casillas de publicidad y el nombre del tutor no se escribe dos veces
+    const menor = parseInt(v('edadInput')) < 18;
+    document.getElementById('opcionalesBox')?.classList.toggle('hidden', menor);
+    if (menor) {
+        ['marketingCheckbox', 'photoPublicCheckbox'].forEach((id) => { const c = document.getElementById(id); if (c) c.checked = false; });
+        const tn = document.getElementById('tutorNameInput');
+        if (tn && !tn.value.trim()) tn.value = (document.getElementById('tutorInput')?.value || '').trim();
+    }
     // 11-dic: los bloques visibles se numeran seguidos (antes saltaba de 3 a 5 si no se usa el código)
     let nBloque = 0;
     document.querySelectorAll('#step6 .firma-bloque').forEach((b) => { const s = b.querySelector('.fb-titulo span'); if (s && b.offsetParent !== null && !b.classList.contains('hidden')) s.textContent = String(++nBloque); });
@@ -462,7 +470,8 @@ function pintarResumenFirma(venceTxt) {
         fila('Sede', v('sedeInput')) +
         fila('Estilista', estilista) +
         fila('Procedimiento', v('procedimientoInput').split(',').map(s => s.trim()).filter(Boolean).join(' · ')) +
-        fila('Objetivo de liso acordado', v('porcentajeInput')) +
+        // 11-dic: el objetivo de liso solo aplica si hay un alisado (en una terapia confundía a la clienta)
+        (v('procedimientoInput').split(',').map((s) => s.trim()).some((s) => /alisado|retoque/i.test(s)) ? fila('Objetivo de liso acordado', v('porcentajeInput')) : '') +
         fila('Garantía', venceTxt) +
         fila('Valor total del servicio', plan.valor ? pesos(plan.valor) + (plan.recargo === 'Si' ? ' (incluye recargo por cabello largo o abundante)' : '') : '') +
         (plan.abono ? fila('Abono recibido', pesos(plan.abono)) + fila('Saldo por pagar', pesos(plan.saldo)) : '') +
@@ -1375,7 +1384,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
 
         // Firmas
         cleanData.firma_cliente = padClient.toDataURL();
-        cleanData.firma_tecnico = padTech.toDataURL();
+        cleanData.firma_tecnico = padTech.toDataURL();
         if (isMinor && padTutor) {
             cleanData.firma_tutor_legal = padTutor.toDataURL();
             cleanData.nombre_tutor = document.getElementById('tutorNameInput')?.value || '---';
