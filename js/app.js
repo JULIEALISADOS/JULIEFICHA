@@ -364,8 +364,7 @@ function updateStep(direction) {
 
     if (currentStep === 5 || currentStep === 6) {
         const g = pintarGarantia();
-        if (currentStep === 6) pintarResumenFirma(g.corto);
-        if (currentStep === 5) pintarBotonFirmaHoy();
+        if (currentStep === 6) pintarResumenFirma(g.corto);
     }
     if (currentStep === 5 || currentStep === 6) {
         // Marketing: AddPaymentInfo en TikTok al llegar a firmas
@@ -426,38 +425,9 @@ window.agregarTexto = (name, txt, esTiempo = false) => {
     el.closest('.form-group')?.classList.remove('error');
 };
 
-// 11-dic: firma de la estilista guardada SOLO en esta tableta y SOLO por hoy (un toque en las fichas siguientes del turno)
-const claveFirmaHoy = (nombre) => `julie_firma_${new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}_${nombre}`;
-function nombreEstilista() { const s = document.getElementById('responsableInput'); return s && s.selectedIndex > 0 ? s.options[s.selectedIndex].text : ''; }
-function pintarBotonFirmaHoy() {
-    const btn = document.getElementById('btnFirmaHoy');
-    if (!btn) return;
-    const n = nombreEstilista();
-    let hay = false;
-    try { hay = !!(n && localStorage.getItem(claveFirmaHoy(n))); } catch (e) { hay = false; }
-    btn.classList.toggle('hidden', !hay || isLocked);
-    btn.textContent = `Usar la firma de hoy de ${n}`;
-}
-window.usarFirmaHoy = () => {
-    const n = nombreEstilista();
-    let url = null;
-    try { url = localStorage.getItem(claveFirmaHoy(n)); } catch (e) { url = null; }
-    const { padTech } = getSignaturePads();
-    const c = document.getElementById('signature-pad-tecnico');
-    if (!url || !padTech || !c) return;
-    padTech.clear();
-    padTech.fromDataURL(url, { ratio: Math.max(window.devicePixelRatio || 1, 1), width: c.offsetWidth, height: c.offsetHeight });
-};
-function guardarFirmaHoy(dataUrl) {
-    const n = nombreEstilista();
-    if (!n || !dataUrl) return;
-    try {
-        const hoy = claveFirmaHoy('');
-        Object.keys(localStorage).filter((k) => k.startsWith('julie_firma_') && !k.startsWith(hoy)).forEach((k) => localStorage.removeItem(k)); // borra las de otros días
-        localStorage.setItem(claveFirmaHoy(n), dataUrl);
-    } catch (e) { /* sin espacio: se firma a mano */ }
-}
-document.getElementById('responsableInput')?.addEventListener('change', pintarBotonFirmaHoy);
+// 11-dic (Director): la estilista firma CADA ficha, por seguridad. No se guarda ninguna firma en la tableta;
+// se borran las que una prueba anterior hubiera dejado.
+try { Object.keys(localStorage).filter((k) => k.startsWith('julie_firma_')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* sin acceso */ }
 
 // Resumen que la clienta lee antes de firmar al final (lo acordado con la estilista)
 function pintarResumenFirma(venceTxt) {
@@ -1405,8 +1375,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
 
         // Firmas
         cleanData.firma_cliente = padClient.toDataURL();
-        cleanData.firma_tecnico = padTech.toDataURL();
-        guardarFirmaHoy(cleanData.firma_tecnico);
+        cleanData.firma_tecnico = padTech.toDataURL();
         if (isMinor && padTutor) {
             cleanData.firma_tutor_legal = padTutor.toDataURL();
             cleanData.nombre_tutor = document.getElementById('tutorNameInput')?.value || '---';
