@@ -35,6 +35,8 @@ export function alertasDe(visitas) {
     if (visitas.some((v) => v.dermatitis === 'Severa')) a.push(['Dermatitis severa', '#c0392b']);
     if (visitas.some((v) => v.caida === 'Severa')) a.push(['Caída severa', '#a98a3f']);
     if (visitas.some((v) => v.descamacion === 'Severa')) a.push(['Descamación severa', '#a98a3f']);
+    // 11-dic: la ficha anota "Heridas o irritación: Sí" al inicio de las notas del cuero (la última visita manda)
+    if (/Heridas o irritación: Sí/.test(ult.observaciones_cuero || '')) a.push(['Heridas o irritación en el cuero cabelludo (última visita)', '#c0392b']);
     if (ult.edad && parseInt(ult.edad, 10) < 18) a.push(['Menor de edad: tutor responsable', '#141414']);
     return a;
 }

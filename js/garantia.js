@@ -21,8 +21,9 @@ export const ESTADOS = {
 export const ESTADOS_ABIERTOS = ['solicitada', 'video_en_revision', 'cita_lavado', 'procede_reaplicacion'];
 
 /** Vigencia de la garantia a partir de la fecha del procedimiento. */
-export function vigencia(fechaServicio, hoy = new Date()) {
-    const vence = sumarDias(soloFecha(fechaServicio), P.diasVigencia);
+export function vigencia(fechaServicio, hoy = new Date(), diasPlazo = P.diasVigencia) {
+    // 11-dic: el plazo depende del servicio (alisado 20 d, terapias 7 d); por defecto el de alisados
+    const vence = sumarDias(soloFecha(fechaServicio), diasPlazo);
     const restantes = dias(hoy, vence);
     return {
         vence,
@@ -35,8 +36,8 @@ export function vigencia(fechaServicio, hoy = new Date()) {
 }
 
 /** Una solicitud presentada en `fechaSolicitud` es procesable solo si cae dentro de los 20 dias. */
-export function solicitudEnPlazo(fechaServicio, fechaSolicitud = new Date()) {
-    return soloFecha(fechaSolicitud) <= soloFecha(vigencia(fechaServicio, fechaSolicitud).vence);
+export function solicitudEnPlazo(fechaServicio, fechaSolicitud = new Date(), diasPlazo = P.diasVigencia) {
+    return soloFecha(fechaSolicitud) <= soloFecha(vigencia(fechaServicio, fechaSolicitud, diasPlazo).vence);
 }
 
 /** Valida la fecha propuesta para reaplicar. Devuelve { ok, motivo }. */

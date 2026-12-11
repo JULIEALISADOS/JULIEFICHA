@@ -4,7 +4,7 @@
  */
 import { fetchGarantias, guardarGarantia, fetchHistory, getFichaByConsecutivo } from './db.js';
 import { POLITICA_GARANTIA as P, fmtFechaLarga } from './config.js';
-import { vigencia, solicitudEnPlazo, validarReaplicacion, evaluarSolicitud, ESTADOS, ESTADOS_ABIERTOS } from './garantia.js';
+import { vigencia, solicitudEnPlazo, validarReaplicacion, evaluarSolicitud, ESTADOS, ESTADOS_ABIERTOS, diasGarantiaDe } from './garantia.js';
 import { esc, safeId } from './sanitize.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +26,12 @@ async function cargar() {
 
 function tarjetaVigentes() {
     const abiertasFolios = new Set(cache.garantias.map((g) => String(g.folio)));
-    const vig = cache.fichas.map((f) => ({ f, v: vigencia(fechaServicioDe(f)) })).filter((x) => x.v.vigente);
+    // 11-dic (prueba como revisor): plazo según el servicio de cada ficha; una visita de garantía no abre garantía nueva;
+    // un servicio sin plazo en la política no aparece.
+    const vig = cache.fichas
+        .filter((f) => !f.folio_origen_garantia && diasGarantiaDe(f.procedimiento))
+        .map((f) => ({ f, v: vigencia(fechaServicioDe(f), new Date(), diasGarantiaDe(f.procedimiento)) }))
+        .filter((x) => x.v.vigente);
     if (!vig.length) return caja('No hay servicios con garantía vigente.');
     return caja(`<strong>${vig.length} ficha(s) con garantía vigente</strong>` + vig.slice(0, 40).map(({ f, v }) =>
         `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid var(--border-soft);"><span>#${esc(f.consecutivo)} · ${esc(f.nombre_completo)}${abiertasFolios.has(String(f.consecutivo)) ? ' ' + chip('con solicitud', '#a98a3f') : ''}</span><span style="color:var(--text-secondary);">${v.diasRestantes} d · hasta ${esc(fmtFechaLarga(v.vence))}</span></div>`).join(''));
@@ -36,18 +41,20 @@ function panelNueva() {
     const f = fichaBuscada;
     let info = '';
     if (f) {
-        const v = vigencia(fechaServicioDe(f));
-        info = `<div style="margin-top:10px;"><strong>#${esc(f.consecutivo)} · ${esc(f.nombre_completo)}</strong><br>Procedimiento: ${esc(f.procedimiento || '')}<br>Servicio: ${esc(fmtFechaLarga(fechaServicioDe(f)))} · ${v.vigente ? chip('Vigente · vence ' + fmtFechaLarga(v.vence) + ' (' + v.diasRestantes + ' d)', '#1d7a46') : chip('Vencida el ' + fmtFechaLarga(v.vence), '#c0392b')}
+        const dPlazo = diasGarantiaDe(f.procedimiento);
+        const v = vigencia(fechaServicioDe(f), new Date(), dPlazo || 0);
+        info = `<div style="margin-top:10px;"><strong>#${esc(f.consecutivo)} · ${esc(f.nombre_completo)}</strong><br>Procedimiento: ${esc(f.procedimiento || '')}${f.folio_origen_garantia ? `<br>${chip('Esta visita ya fue la garantía del folio #' + f.folio_origen_garantia, '#c0392b')}` : ''}${!dPlazo ? `<br>${chip('La política publicada no fija garantía para este servicio', '#6b6760')}` : ''}<br>Plazo: ${dPlazo || 0} días · Servicio: ${esc(fmtFechaLarga(fechaServicioDe(f)))} · ${v.vigente ? chip('Vigente · vence ' + fmtFechaLarga(v.vence) + ' (' + v.diasRestantes + ' d)', '#1d7a46') : chip('Vencida el ' + fmtFechaLarga(v.vence), '#c0392b')}
         <div style="display:flex; gap:8px; margin-top:10px; align-items:center;"><label style="font-size:0.75rem;">Fecha de la solicitud</label><input type="date" id="gSolFecha" value="${hoyISO()}" style="width:auto; padding:8px;"><button type="button" class="btn-primary" style="flex:none; padding:9px 16px;" onclick="garantiaCrear()">Registrar solicitud</button></div></div>`;
     }
     return caja(`<strong>Nueva solicitud de garantía</strong>
-        <p style="color:var(--text-secondary); margin:4px 0 8px;">La clienta reclama por WhatsApp ${esc(P.whatsapp)} dentro de ${P.diasVigencia} días y envía el video. Busca su folio:</p>
+        <p style="color:var(--text-secondary); margin:4px 0 8px;">La clienta reclama por WhatsApp ${esc(P.whatsapp)} dentro del plazo (alisados ${P.diasVigencia} días, terapias ${P.diasTerapias} días) y envía el video. Busca su folio:</p>
         <div style="display:flex; gap:8px;"><input type="text" id="gFolio" inputmode="numeric" placeholder="Folio (ej. 12)" style="flex:1; padding:10px;"><button type="button" class="btn-secondary" style="flex:none; padding:0 16px;" onclick="garantiaBuscar()">Buscar</button></div>
         <p id="gMsg" style="color:var(--error); margin-top:6px;"></p>${info}`);
 }
 
 function panelDetalle(g) {
-    const v = vigencia(new Date(g.fecha_servicio));
+    const fOrig = cache.fichas.find((x) => String(x.consecutivo) === String(g.folio));
+    const v = vigencia(new Date(g.fecha_servicio), new Date(), (fOrig && diasGarantiaDe(fOrig.procedimiento)) || P.diasVigencia);
     const ck = (k, label) => `<label style="display:flex; gap:8px; align-items:flex-start; margin:4px 0;"><input type="checkbox" data-k="${k}" ${g.cuidados?.[k] ? 'checked' : ''} style="width:auto; margin-top:3px;"> <span>${label}</span></label>`;
     const exc = P.exclusiones.map((t, i) => `<label style="display:flex; gap:8px; align-items:flex-start; margin:4px 0;"><input type="checkbox" data-exc="${i}" ${(g.exclusiones || []).includes(i) ? 'checked' : ''} style="width:auto; margin-top:3px;"> <span>${esc(t)}</span></label>`).join('');
     const terminal = !ESTADOS_ABIERTOS.includes(g.estado);
@@ -122,8 +129,10 @@ window.garantiaCrear = async () => {
     const f = fichaBuscada; if (!f) return;
     const fechaSol = $('gSolFecha')?.value || hoyISO();
     const fs = fechaServicioDe(f);
-    const enPlazo = solicitudEnPlazo(fs, new Date(fechaSol + 'T12:00:00'));
-    const g = { folio: String(f.consecutivo), fecha_servicio: fs.toISOString(), fecha_solicitud: fechaSol, estado: enPlazo ? 'solicitada' : 'rechazada_fuera_de_plazo', video_recibido: false, productos_usados: '', cuidados: {}, exclusiones: [], lavado_fecha: null, lavado_resultado: null, reaplicacion_fecha: null, cobro_cop: 0, notas: enPlazo ? '' : 'Solicitud presentada después de los 20 días calendario: no se procesa (política publicada).' };
+    const dPlazo = diasGarantiaDe(f.procedimiento) || 0;
+    const enPlazo = !f.folio_origen_garantia && dPlazo > 0 && solicitudEnPlazo(fs, new Date(fechaSol + 'T12:00:00'), dPlazo);
+    const motivo = f.folio_origen_garantia ? `Esta visita ya fue la garantía del folio #${f.folio_origen_garantia}: no abre garantía nueva.` : !dPlazo ? 'La política publicada no fija garantía para este servicio.' : `Solicitud presentada después de los ${dPlazo} días calendario: no se procesa (política publicada).`;
+    const g = { folio: String(f.consecutivo), fecha_servicio: fs.toISOString(), fecha_solicitud: fechaSol, estado: enPlazo ? 'solicitada' : 'rechazada_fuera_de_plazo', video_recibido: false, productos_usados: '', cuidados: {}, exclusiones: [], lavado_fecha: null, lavado_resultado: null, reaplicacion_fecha: null, cobro_cop: 0, notas: enPlazo ? '' : motivo };
     const s = await guardarGarantia(g);
     fichaBuscada = null; abierto = s?.id || null; await renderGarantias();
 };

@@ -1076,8 +1076,7 @@ window.openFichaDetail = async (consecutivo) => {
 
                 <div style="padding: 10px; background: #fafafa; border-radius: 10px;">
                     <h4 style="color: var(--gold-dark); margin-bottom: 5px;">OBSERVACIONES</h4>
-                    <p><strong>Técnica:</strong> ${esc(data.observaciones_diagnostico)}</p>
-                    <p><strong>Capilar:</strong> ${esc(data.observaciones_caracteristicas)}</p>
+                    ${[['Medios / puntas', [data.estado_medios, data.estado_puntas].filter(Boolean).join(' / ')], ['Procesos químicos', data.procesos_quimicos], ['Terapias previas', data.terapias_capilares], ['Porosidad · elasticidad · densidad', [data.porosidad, data.elasticidad, data.densidad].filter(Boolean).join(' · ')], ['Cuero cabelludo', [data.dermatitis && `dermatitis ${data.dermatitis}`, data.caida && `caída ${data.caida}`, data.descamacion && `descamación ${data.descamacion}`].filter(Boolean).join(', ')], ['Diagnóstico', data.observaciones_diagnostico], ['Características', data.observaciones_caracteristicas], ['Cuero (notas)', data.observaciones_cuero]].filter(([, val]) => val && String(val).trim()).map(([k, val]) => `<p${/Heridas o irritación: Sí/.test(String(val)) ? ' style="color:#c0392b; font-weight:bold;"' : ''}><strong>${k}:</strong> ${esc(val)}</p>`).join('') || '<p style="color:#888;">Sin observaciones.</p>'}
                 </div>
 
                 <div id="detalleMedia" style="display:grid; gap:10px;"><p style="color:#888;">Cargando fotos y video…</p></div>
