@@ -1,5 +1,6 @@
 import { sedePorNombre, POLITICA_GARANTIA, sumarDias, fmtFechaLarga } from './config.js';
 import { getSignaturePads } from './signature.js';
+import { consentimientoPara } from './consentimiento.js';
 
 export async function generatePDF(opciones = {}) {
     const pdfBtn = document.getElementById('pdfBtn');
@@ -345,7 +346,9 @@ export async function generatePDF(opciones = {}) {
         
         y += 5;
         doc.setFontSize(7.5); doc.setFont('helvetica', 'normal');
-        const lineasConsent = doc.splitTextToSize("DECLARACIÓN Y ACEPTACIÓN: El alisado capilar consiste en la aplicación de productos químicos diseñados para modificar la estructura del cabello. El resultado depende de factores individuales como el tipo de cabello y su historial previo. Fui informada sobre los resultados esperados, los cuidados y el plan de trabajo propuesto. POLÍTICA DE GARANTÍA (Ley 1480 de 2011): en alisados dura 20 días calendario desde el procedimiento (terapias disciplinantes, hidratantes y nutritivas: 7 días) y cubre defectos del procedimiento o de los productos usados, en los locales de Julie Alisados. Para reclamar escribiré al WhatsApp 304 358 8180 dentro de ese plazo con un video del cabello recién lavado y secado con secador, sin plancha, e indicaré los productos usados. Si se confirma una falla del procedimiento se corrige sin costo, no antes de 8 días del servicio original; si el problema se debe a no seguir los cuidados, el lavado en sede cuesta $20.000 y la garantía se cierra. Aplican las exclusiones de la política publicada en juliealisados.com/politica-garantia. Autorizo el tratamiento de mis datos personales según la Ley 1581 de 2012. He leído y comprendido toda la información y acepto voluntariamente el procedimiento.", pageWidth - 40);
+        // 11-dic (Director): el resumen del consentimiento sale del/los servicios de esta ficha
+        const textoConsentPDF = consentimientoPara(getVal('procedimiento')).pdf;
+        const lineasConsent = doc.splitTextToSize(textoConsentPDF, pageWidth - 40);
         const altoConsent = 14 + lineasConsent.length * 3.3; // el recuadro se ajusta al texto (antes quedaba medio vacío)
         doc.setFillColor(252, 252, 252);
         doc.setDrawColor(220, 220, 220);

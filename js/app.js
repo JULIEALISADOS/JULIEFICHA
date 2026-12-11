@@ -8,6 +8,7 @@ import { esc, safeId, safeUrl } from './sanitize.js';
 import { MODO_ABIERTO, SEDES, telefonoParaWhatsApp, POLITICA_GARANTIA, sumarDias, fmtFechaLarga } from './config.js';
 import { renderGarantias } from './garantias-ui.js';
 import { garantiaDeFicha } from './garantia.js';
+import { consentimientoPara, VERSION_CONSENTIMIENTO } from './consentimiento.js';
 import { renderClinica, abrirClinicaDe } from './historia-ui.js';
 import { initOtp, resetOtp, otpVerificado, getOtpEvidencia, OTP_OBLIGATORIO } from './otp.js';
 import { guardarBorrador, leerBorrador, borrarBorrador, aplicarBorrador, textoOferta } from './borrador.js';
@@ -365,6 +366,7 @@ function updateStep(direction) {
     if (currentStep === 5 || currentStep === 6) {
         const g = pintarGarantia();
         if (currentStep === 6) pintarResumenFirma(g.corto);
+        window.ajustarCamposPorServicio?.(); // también tras recuperar un borrador
     }
     if (currentStep === 5 || currentStep === 6) {
         // Marketing: AddPaymentInfo en TikTok al llegar a firmas
@@ -465,6 +467,11 @@ function pintarResumenFirma(venceTxt) {
             ? `Declaré que tengo alergias a productos capilares o cosméticos${det ? ' (' + det + ')' : ''}; mi estilista lo registró y lo tuvo en cuenta. Declaro que no tengo dermatitis severa, caída de cabello patológica ni tratamientos recientes distintos a los que informé, y que avisaré de inmediato cualquier ardor, picazón o reacción durante o después del procedimiento.`
             : 'Declaro que no tengo antecedentes de alergias a productos capilares, dermatitis severa, caída de cabello patológica o tratamientos recientes que puedan afectar los resultados.';
     }
+    // 11-dic (Director): el consentimiento se arma solo con el/los procedimientos elegidos
+    const cons = consentimientoPara(v('procedimientoInput'));
+    const poner = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+    poner('consTitulo', cons.titulo); poner('consInfo', cons.informacion); poner('consExpect', cons.expectativas);
+    poner('consGarantia', cons.garantia); poner('consDecl', cons.declaracion);
     box.innerHTML =
         fila('Clienta', document.querySelector('[name="nombre_completo"]')?.value) +
         fila('Sede', v('sedeInput')) +
@@ -509,6 +516,7 @@ if (prevBtn) prevBtn.addEventListener('click', () => updateStep('prev'));
 function limpiarFormulario() {
     form.reset();
     form.querySelectorAll('input[type="hidden"]').forEach((h) => { h.value = ''; });
+    window.ajustarCamposPorServicio?.();
     lockForm(false, form);
     isLocked = false;
     window.isLocked = false;
@@ -1069,8 +1077,9 @@ window.openFichaDetail = async (consecutivo) => {
                     <h4 style="color: var(--gold-dark); margin-bottom: 5px;">DIAGNÓSTICO Y TÉCNICA</h4>
                     <p><strong>Patrón:</strong> ${esc(data.tipo_cabello)}</p>
                     <p><strong>Procedimiento:</strong> ${esc(data.procedimiento)}</p>
-                    <p><strong>Técnica:</strong> ${esc(data.tecnica_utilizada)}</p>
-                    <p><strong>Objetivo de liso:</strong> ${esc(data.porcentaje_liso)}</p>
+                    ${data.tecnica_utilizada ? `<p><strong>Técnica:</strong> ${esc(data.tecnica_utilizada)}</p>` : ''}
+                    ${data.porcentaje_liso ? `<p><strong>Objetivo de liso:</strong> ${esc(data.porcentaje_liso)}</p>` : ''}
+                    ${(() => { try { const ev = typeof data.consent_evidencia === 'string' ? JSON.parse(data.consent_evidencia) : data.consent_evidencia; return ev?.consentimiento_para?.length ? `<p><strong>Consentimiento firmado:</strong> ${esc(ev.consentimiento_para.join(' + '))} <span style="color:#888;">(texto ${esc(ev.version_texto || '')})</span></p>` : ''; } catch (e) { return ''; } })()}
                     ${(() => { try { const ev = typeof data.consent_evidencia === 'string' ? JSON.parse(data.consent_evidencia) : data.consent_evidencia; const pa = ev?.plan_acordado; return pa?.valor_cop ? `<p><strong>Valor acordado:</strong> $${Number(pa.valor_cop).toLocaleString('es-CO')}${pa.incluye_recargo_largo_abundante ? ' (incluye recargo)' : ''}${pa.abono_cop ? ` · abono $${Number(pa.abono_cop).toLocaleString('es-CO')} · saldo $${Number(pa.saldo_cop).toLocaleString('es-CO')}` : ''}</p>` : ''; } catch (e) { return ''; } })()}
                 </div>
 
@@ -1397,7 +1406,8 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         const huella = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(b => b.toString(16).padStart(2, '0')).join('');
         const marcado = (id) => !!document.getElementById(id)?.checked;
         cleanData.consent_evidencia = JSON.stringify({
-            version_texto: '2026-12-11-v5-numeracion-1-a-9-pendiente-abogado',
+            version_texto: VERSION_CONSENTIMIENTO,
+            consentimiento_para: consentimientoPara(cleanData.procedimiento).etiquetas,
             plan_acordado: (() => { const p = planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo, texto_visto: document.getElementById('resumenFirma')?.innerText || '' }; })(),
             tiempos: { inicio_diagnostico_iso: document.getElementById('horaInicioInput')?.value || null, firma_clienta_iso: new Date().toISOString() },
             huella_texto_sha256: await huella(textoConsent),

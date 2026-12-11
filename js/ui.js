@@ -12,6 +12,21 @@ export function setHairType(c, f) {
     document.querySelectorAll('.btn-hair').forEach(b => b.classList.toggle('active', (b.dataset.code || b.innerText.trim()) === c));
 }
 
+// 11-dic (prueba como estilista): objetivo de liso, técnica y plancha solo aplican si hay un alisado (sin servicio elegido se ven todos)
+export function ajustarCamposPorServicio() {
+    const val = (document.getElementById('procedimientoInput')?.value || '').trim();
+    const mostrar = !val || val.split(',').some((s) => /alisado|retoque/i.test(s));
+    ['porcentajeInput', 'tecnicaInput'].forEach((id) => {
+        const el = document.getElementById(id); if (!el) return;
+        const g = el.closest('.form-group');
+        if (mostrar) el.setAttribute('required', '');
+        else { el.removeAttribute('required'); el.value = ''; g?.querySelectorAll('.chip.active').forEach((c) => c.classList.remove('active')); g?.classList.remove('error'); }
+        g?.classList.toggle('hidden', !mostrar);
+    });
+    document.getElementById('planchaBox')?.classList.toggle('hidden', !mostrar);
+}
+window.ajustarCamposPorServicio = ajustarCamposPorServicio;
+
 export function setChip(p, v, multi = false) {
     const input = document.getElementById(p + 'Input');
     if (!input) return;
@@ -48,6 +63,9 @@ export function setChip(p, v, multi = false) {
     if (p === 'alergias') document.getElementById('alergiasDescGroup')?.classList.toggle('hidden', input.value !== 'Si');
     // 11-dic: heridas en el cuero cabelludo = aviso a la estilista
     if (p === 'heridas') document.getElementById('heridasAviso')?.classList.toggle('hidden', input.value !== 'Si');
+
+    // 11-dic (prueba como estilista): el objetivo de liso, la técnica y la plancha solo aplican si hay un alisado
+    if (p === 'procedimiento') ajustarCamposPorServicio();
 
     const group = input.closest('.form-group');
     if (group && input.value) group.classList.remove('error');
