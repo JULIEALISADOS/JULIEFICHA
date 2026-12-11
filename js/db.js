@@ -279,9 +279,17 @@ export const addStylistDb = async (s) => {
 // ---- Pantalla de Control (solo administracion) ----
 export const fetchBitacora = async () => {
     if (MODO_ABIERTO) return localApi.fetchBitacora();
-    const { data, error } = await sb.from('bitacora_accesos').select('id, creado_en, accion, ficha_id, detalle, usuario').order('creado_en', { ascending: false }).limit(200);
-    falla(error);
-    return (data || []).map((r) => ({ ...r, folio: r.detalle?.folio ?? '' }));
+    // 11-dic (Director: "no muestra datos que sirvan"): además del movimiento se trae QUIÉN lo hizo (perfil: nombre, rol, sede)
+    // y SOBRE QUÉ ficha (folio, clienta, sede). Si alguna de las dos consultas falla, se muestra lo que haya.
+    const [b, p, f] = await Promise.all([
+        sb.from('bitacora_accesos').select('id, creado_en, accion, ficha_id, detalle, usuario').order('creado_en', { ascending: false }).limit(400),
+        sb.from('perfiles').select('user_id, nombre, rol, sede'),
+        sb.from('fichas').select('id, consecutivo, nombre_completo, sede').limit(1000)
+    ]);
+    falla(b.error);
+    const per = new Map((p.data || []).map((x) => [x.user_id, x]));
+    const fic = new Map((f.data || []).map((x) => [x.id, x]));
+    return (b.data || []).map((r) => ({ ...r, folio: r.detalle?.folio ?? fic.get(r.ficha_id)?.consecutivo ?? '', quien: per.get(r.usuario) || null, ficha: fic.get(r.ficha_id) || null }));
 };
 
 export const fetchSyncDrive = async () => {

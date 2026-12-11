@@ -1259,6 +1259,7 @@ const ACCION_TXT = { crear_ficha: 'Creó la ficha', ver_ficha: 'Abrió la ficha'
 const caja = (html, extra = '') => `<div style="background:#fff; padding:12px 14px; border-radius:14px; border:1px solid var(--border-gold); font-size:0.85rem; ${extra}">${html}</div>`;
 const SYNC_TXT = { ok: '✔ En Drive', pendiente: '⏳ Pendiente', error: '⚠ Con error', modo_prueba: 'Modo prueba (sin Drive)' };
 
+window.controlFiltro = (f) => { window.__ctlFiltro = f; window.controlTab('accesos'); };
 window.controlTab = async (name) => {
     ['Accesos', 'Drive', 'Novedades'].forEach((n) => document.getElementById('ctlBtn' + n)?.classList.toggle('active', n.toLowerCase() === name));
     const body = document.getElementById('controlBody');
@@ -1267,13 +1268,30 @@ window.controlTab = async (name) => {
     try {
         if (name === 'accesos') {
             const rows = await fetchBitacora();
-            body.innerHTML = rows.length
-                ? rows.map((r) => caja(`<strong>${esc(ACCION_TXT[r.accion] || r.accion)}</strong>${r.folio ? ' · folio #' + esc(r.folio) : ''}<br><span style="color:var(--text-secondary);">${esc(fmtFecha(r.creado_en))} · ${esc(r.usuario || '')}</span>`)).join('')
-                : caja('Todavía no hay movimientos.');
+            // 11-dic (Director: "no muestra datos que sirvan"): hora de Colombia, QUIÉN (nombre y rol), QUÉ hizo y SOBRE QUÉ ficha, con filtros y conteo de hoy
+            const GRUPO = { crear_ficha: 'crear', ver_ficha: 'abrir', registrar_acceso: 'abrir', nota_ficha: 'nota', borrar_ficha: 'borrar' };
+            const ACC = { crear_ficha: '🆕 Creó la ficha', ver_ficha: '👁 Abrió la ficha', registrar_acceso: '👁 Abrió la ficha', nota_ficha: '📝 Agregó una nota', borrar_ficha: '🗑 Borró la ficha', cambiar_clave: '🔑 Cambió su clave', consultar_folio_anterior: '🔎 Consultó fichas anteriores de una clienta', historial_por_cedula: '🔎 Abrió la historia de una clienta' };
+            const ROL = { admin: 'Administración', tablet: 'Tableta', estilista: 'Estilista', callcenter: 'Call center' };
+            const hoyCo = new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota' });
+            const esHoy = (r) => new Date(r.creado_en).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) === hoyCo;
+            const filtro = window.__ctlFiltro || 'todo';
+            const lista = rows.filter((r) => filtro === 'todo' || (GRUPO[r.accion] || 'otro') === filtro);
+            const n = (g) => rows.filter((r) => esHoy(r) && (GRUPO[r.accion] || 'otro') === g).length;
+            const chipF = (k, t) => `<button type="button" onclick="controlFiltro('${k}')" class="chip${filtro === k ? ' active' : ''}" style="padding:8px 14px; margin:0 6px 6px 0;">${t}</button>`;
+            const resumen = caja(`<strong>Hoy:</strong> ${n('crear')} fichas creadas · ${n('abrir')} aperturas · ${n('nota')} notas · ${n('borrar')} borradas<div style="margin-top:10px;">${chipF('todo', 'Todo')}${chipF('crear', 'Creadas')}${chipF('abrir', 'Aperturas')}${chipF('nota', 'Notas')}${chipF('borrar', 'Borradas')}</div>`, 'background:var(--ivory);');
+            const fila = (r) => {
+                const q = r.quien ? `${r.quien.nombre || 'Sin nombre'} <span style="color:var(--text-secondary);">(${esc(ROL[r.quien.rol] || r.quien.rol || '')}${r.quien.sede ? ' · ' + esc(r.quien.sede) : ''})</span>` : (r.detalle?.por ? esc(r.detalle.por) : (r.usuario ? `<span style="color:var(--text-secondary);">cuenta ${esc(String(r.usuario).slice(0, 8))}…</span>` : '<span style="color:var(--text-secondary);">sistema</span>'));
+                const fi = r.ficha ? ` · <strong>#${esc(r.ficha.consecutivo)}</strong> ${esc(r.ficha.nombre_completo || '')}${r.ficha.sede ? ' · ' + esc(r.ficha.sede) : ''}` : (r.folio ? ` · <strong>#${esc(r.folio)}</strong> <span style="color:var(--text-secondary);">(ficha ya eliminada)</span>` : '');
+                const extra = [r.detalle?.con_foto ? 'con foto' : '', r.detalle?.motivo ? 'motivo: ' + r.detalle.motivo : ''].filter(Boolean).join(' · ');
+                return caja(`<strong>${esc(ACC[r.accion] || String(r.accion || '').replace(/_/g, ' '))}</strong>${fi}<br>${q}<br><span style="color:var(--text-secondary);">${esc(horaCol(r.creado_en))}${extra ? ' · ' + esc(extra) : ''}</span>`);
+            };
+            body.innerHTML = resumen + (lista.length ? lista.map(fila).join('') : caja('No hay movimientos de ese tipo.'));
         } else if (name === 'drive') {
             const rows = await fetchSyncDrive();
             const cuenta = (e) => rows.filter((r) => r.drive_sync_estado === e).length;
-            const resumen = caja(`<strong>${rows.length} fichas</strong> · ✔ ${cuenta('ok')} en Drive · ⏳ ${cuenta('pendiente')} pendientes · ⚠ ${cuenta('error')} con error`, 'background:var(--ivory);');
+            const sinDrive = rows.length > 0 && cuenta('ok') === 0;
+            const aviso = sinDrive ? caja('<strong>La copia automática a Drive todavía no está activa.</strong> Hoy las fichas viven solo en la base de datos (Supabase). "Pendiente" aquí significa "aún no hay copia", no que algo se haya perdido. Cuando se active, esta pantalla mostrará qué fichas ya están respaldadas en Drive y cuáles fallaron.', 'background:#fff8e1; border-color:#f0d98a;') : '';
+            const resumen = aviso + caja(`<strong>${rows.length} fichas</strong> · ✔ ${cuenta('ok')} en Drive · ⏳ ${cuenta('pendiente')} pendientes · ⚠ ${cuenta('error')} con error`, 'background:var(--ivory);');
             body.innerHTML = resumen + (rows.length ? rows.map((r) => caja(`<strong>Folio #${esc(r.consecutivo)}</strong> · ${esc(r.sede || '')}<br><span>${esc(SYNC_TXT[r.drive_sync_estado] || r.drive_sync_estado)}</span>${r.drive_sync_error ? `<br><span style="color:var(--error);">${esc(r.drive_sync_error)}</span>` : ''}<br><span style="color:var(--text-secondary);">${esc(fmtFecha(r.created_at))}</span>`)).join('') : '');
         } else {
             const rows = await fetchNovedades();
