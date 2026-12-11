@@ -7,7 +7,7 @@ import { initJuliePixel, getMarketingContext } from './pixel-propio.js';
 import { esc, safeId, safeUrl } from './sanitize.js';
 import { MODO_ABIERTO, SEDES, telefonoParaWhatsApp, POLITICA_GARANTIA, sumarDias, fmtFechaLarga } from './config.js';
 import { renderGarantias } from './garantias-ui.js';
-import { garantiaDeFicha } from './garantia.js';
+import { garantiaDeFicha, retoqueSugerido } from './garantia.js';
 import { consentimientoPara, VERSION_CONSENTIMIENTO } from './consentimiento.js';
 import { renderClinica, abrirClinicaDe } from './historia-ui.js';
 import { initOtp, resetOtp, otpVerificado, getOtpEvidencia, OTP_OBLIGATORIO } from './otp.js';
@@ -702,6 +702,7 @@ async function renderHistory(filter = '') {
                     <div style="display:flex; gap:10px; margin-top:5px;">
                         <span style="font-size:0.7rem; background:#f0f0f0; padding:2px 8px; border-radius:10px;">${fecha}</span>
                         <span style="font-size:0.7rem; background:rgba(255,61,154,0.1); color:var(--gold-dark); padding:2px 8px; border-radius:10px;">${esc(item.sede || 'Sede Julie')}</span>
+                        <span class="estado-servicio" data-folio="${safeId(item.consecutivo)}" data-hoy="${item.created_at && new Date(item.created_at).toDateString() === new Date().toDateString() ? '1' : ''}" style="font-size:0.7rem; padding:2px 8px; border-radius:10px;"></span>
                     </div>
                 </div>
                 <div style="display:flex; gap:8px;">
@@ -716,6 +717,17 @@ async function renderHistory(filter = '') {
                     </button>
                 </div>`;
             listEl.appendChild(card);
+        });
+        // 11-dic: estado de cada ficha de HOY (en servicio / terminada / con factura) para que el cierre no se olvide
+        listEl.querySelectorAll('.estado-servicio[data-hoy="1"]').forEach(async (sp) => {
+            try {
+                const ns = await fetchNotas(sp.dataset.folio);
+                const fin = ns.find((n) => /^SERVICIO TERMINADO/.test(n.texto || ''));
+                const fac = ns.some((n) => /^FACTURA SIIGO/.test(n.texto || '') || /factura [A-Za-z]{1,4}-\d/i.test(n.texto || ''));
+                if (!fin) { sp.textContent = '⏳ En servicio'; sp.style.cssText += 'background:#fff3cd; color:#856404;'; }
+                else if (!fac) { sp.textContent = '🧾 Falta factura'; sp.style.cssText += 'background:#fde2e2; color:#c0392b; font-weight:bold;'; }
+                else { sp.textContent = '✅ Cerrada'; sp.style.cssText += 'background:#e3f4e6; color:#1b5e20;'; }
+            } catch (e) { /* sin permiso o sin red: no se muestra estado */ }
         });
         window.lucide?.createIcons();
     } catch (e) { 
@@ -1079,6 +1091,7 @@ window.openFichaDetail = async (consecutivo) => {
                     <p><strong>Procedimiento:</strong> ${esc(data.procedimiento)}</p>
                     ${data.tecnica_utilizada ? `<p><strong>Técnica:</strong> ${esc(data.tecnica_utilizada)}</p>` : ''}
                     ${data.porcentaje_liso ? `<p><strong>Objetivo de liso:</strong> ${esc(data.porcentaje_liso)}</p>` : ''}
+                    ${(() => { const r = retoqueSugerido(data.procedimiento, data.created_at ? new Date(data.created_at) : new Date()); return r ? `<p><strong>Retoque sugerido:</strong> ${esc(r.texto)}</p>` : ''; })()}
                     ${(() => { try { const ev = typeof data.consent_evidencia === 'string' ? JSON.parse(data.consent_evidencia) : data.consent_evidencia; return ev?.consentimiento_para?.length ? `<p><strong>Consentimiento firmado:</strong> ${esc(ev.consentimiento_para.join(' + '))} <span style="color:#888;">(texto ${esc(ev.version_texto || '')})</span></p>` : ''; } catch (e) { return ''; } })()}
                     ${(() => { try { const ev = typeof data.consent_evidencia === 'string' ? JSON.parse(data.consent_evidencia) : data.consent_evidencia; const pa = ev?.plan_acordado; return pa?.valor_cop ? `<p><strong>Valor acordado:</strong> $${Number(pa.valor_cop).toLocaleString('es-CO')}${pa.incluye_recargo_largo_abundante ? ' (incluye recargo)' : ''}${pa.abono_cop ? ` · abono $${Number(pa.abono_cop).toLocaleString('es-CO')} · saldo $${Number(pa.saldo_cop).toLocaleString('es-CO')}` : ''}</p>` : ''; } catch (e) { return ''; } })()}
                 </div>
@@ -1130,9 +1143,29 @@ async function pintarNotas(ficha) {
     try { const ev = typeof ficha.consent_evidencia === 'string' ? JSON.parse(ficha.consent_evidencia) : ficha.consent_evidencia; inicioIso = ev?.tiempos?.inicio_diagnostico_iso || null; } catch (e) { inicioIso = null; }
     inicioIso = inicioIso || ficha.created_at;
     const duracion = (a, b) => { const m = Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)); return `${Math.floor(m / 60)} h ${m % 60} min`; };
+    // 11-dic (Director): la ficha se abre al inicio y la factura sale al final; el cierre amarra las dos (cobrado real, medio de pago y N.º de factura de Siigo)
+    let acordado = 0;
+    try { const ev = typeof ficha.consent_evidencia === 'string' ? JSON.parse(ficha.consent_evidencia) : ficha.consent_evidencia; acordado = Number(ev?.plan_acordado?.valor_cop) || 0; } catch (e) { acordado = 0; }
+    const dinero = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
+    const cobradoDe = (t) => { const m = /cobrado \$([\d.]+)/.exec(t || ''); return m ? Number(m[1].replace(/\./g, '')) : null; };
+    const facturaDe = (t) => { const m = /factura(?: siigo)?[ :·]*([A-Za-z]{1,4}-\d{1,2}-\d{1,8})/i.exec(t || ''); return m ? m[1].toUpperCase() : null; };
+    const notaFactura = notas.find((n) => /^FACTURA SIIGO/.test(n.texto || ''));
+    const facturaNo = facturaDe(notaFactura?.texto) || facturaDe(fin?.texto);
+    const cobrado = cobradoDe(fin?.texto);
+    const inputSt = 'width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:1rem; box-sizing:border-box;';
+    const formFactura = `<div style="display:grid; gap:6px; margin-top:8px;"><label style="font-size:0.78rem; font-weight:bold;">N.º DE FACTURA DE SIIGO (la pone quien factura)</label><input type="text" id="cierreFacturaSolo" placeholder="Ej.: FV-2-5750" autocapitalize="characters" style="${inputSt}"><button type="button" id="btnGuardarFactura" style="background:#37474f; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:bold; cursor:pointer;">GUARDAR N.º DE FACTURA</button></div>`;
     const bloqueFin = fin
-        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.</div>`
-        : `<button type="button" id="btnFinServicio" style="width:100%; background:#1b5e20; color:#fff; border:none; padding:14px; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">⏱ TERMINÉ EL SERVICIO</button>`;
+        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.${cobrado != null ? `<br>💵 Cobrado ${esc(dinero(cobrado))}${acordado ? ` (acordado ${esc(dinero(acordado))})` : ''}${acordado && cobrado !== acordado ? ' <strong style="color:#c0392b;">⚠ distinto de lo acordado</strong>' : ''}` : ''}<br>${facturaNo ? `🧾 Factura Siigo <strong>${esc(facturaNo)}</strong>` : '<strong style="color:#c0392b;">🧾 Falta el N.º de factura de Siigo</strong>'}${facturaNo ? '' : formFactura}</div>`
+        : `<div style="padding:12px; border-radius:12px; background:#f3faf4; border:1px solid #cfe8d3; margin-bottom:10px; display:grid; gap:8px;">
+            <strong style="color:#1b5e20;">CERRAR EL SERVICIO</strong>
+            <label style="font-size:0.78rem; font-weight:bold;">VALOR COBRADO FINAL (COP)${acordado ? ` · acordado ${esc(dinero(acordado))}` : ''}</label>
+            <input type="text" id="cierreCobrado" inputmode="numeric" placeholder="Ej.: 250.000" value="${acordado ? esc(Number(acordado).toLocaleString('es-CO')) : ''}" oninput="formatearPesos(this)" style="${inputSt}">
+            <label style="font-size:0.78rem; font-weight:bold;">MEDIO DE PAGO</label>
+            <select id="cierrePago" style="${inputSt}"><option value="">Selecciona…</option><option>Efectivo</option><option>Transferencia (Nequi, Daviplata, Bre-B)</option><option>Tarjeta</option><option>Addi</option><option>Pago mixto</option></select>
+            <label style="font-size:0.78rem; font-weight:bold;">N.º DE FACTURA DE SIIGO (si ya la tienes; si no, se agrega después)</label>
+            <input type="text" id="cierreFactura" placeholder="Ej.: FV-2-5750" autocapitalize="characters" style="${inputSt}">
+            <button type="button" id="btnFinServicio" style="width:100%; background:#1b5e20; color:#fff; border:none; padding:14px; border-radius:10px; font-weight:bold; cursor:pointer;">⏱ TERMINÉ EL SERVICIO</button>
+        </div>`;
     box.innerHTML = `
         <div style="padding:12px; border-radius:12px; border:1px solid var(--border-gold); background:#fffafd;">
             ${bloqueFin}
@@ -1148,15 +1181,36 @@ async function pintarNotas(ficha) {
         </div>`;
     const btnFin = document.getElementById('btnFinServicio');
     if (btnFin) btnFin.onclick = async () => {
+        const cob = Number(soloDigitos(document.getElementById('cierreCobrado')?.value));
+        const pago = document.getElementById('cierrePago')?.value || '';
+        const fac = (document.getElementById('cierreFactura')?.value || '').trim().toUpperCase();
+        if (!cob) { alert('⚠️ Escribe el valor cobrado final.'); return; }
+        if (!pago) { alert('⚠️ Elige el medio de pago.'); return; }
+        if (fac && !/^[A-Z]{1,4}-\d{1,2}-\d{1,8}$/.test(fac)) { alert('⚠️ El N.º de factura se escribe como en Siigo, por ejemplo FV-2-5750 (o déjalo vacío para agregarlo después).'); return; }
+        if (acordado && cob !== acordado && !confirm(`El valor cobrado (${dinero(cob)}) es distinto del acordado (${dinero(acordado)}). ¿Es correcto?`)) return;
         if (!confirm('¿Marcar que el servicio terminó ahora? Queda la hora y no se puede cambiar.')) return;
         btnFin.disabled = true; btnFin.textContent = '⌛ GUARDANDO…';
         try {
-            await agregarNota(ficha.consecutivo, `${MARCA_FIN} · duración ${duracion(inicioIso, new Date())} desde el diagnóstico`, null, ficha.id_cliente, localStorage.getItem('julie_user_name') || '');
+            await agregarNota(ficha.consecutivo, `${MARCA_FIN} · duración ${duracion(inicioIso, new Date())} desde el diagnóstico · cobrado ${dinero(cob)} · pago ${pago}${fac ? ' · factura ' + fac : ''}`, null, ficha.id_cliente, localStorage.getItem('julie_user_name') || '');
             await pintarNotas(ficha);
         } catch (e) {
             console.error(e);
             alert('No se pudo guardar la hora: ' + (e.message || '') + (/sin permiso/.test(e.message || '') ? '\nLa tablet solo puede anotar fichas de HOY de su sede.' : ''));
             btnFin.disabled = false; btnFin.textContent = '⏱ TERMINÉ EL SERVICIO';
+        }
+    };
+    const btnFac = document.getElementById('btnGuardarFactura');
+    if (btnFac) btnFac.onclick = async () => {
+        const fac = (document.getElementById('cierreFacturaSolo')?.value || '').trim().toUpperCase();
+        if (!/^[A-Z]{1,4}-\d{1,2}-\d{1,8}$/.test(fac)) { alert('⚠️ Escríbelo como en Siigo, por ejemplo FV-2-5750.'); return; }
+        btnFac.disabled = true; btnFac.textContent = '⌛ GUARDANDO…';
+        try {
+            await agregarNota(ficha.consecutivo, `FACTURA SIIGO · ${fac}`, null, ficha.id_cliente, localStorage.getItem('julie_user_name') || '');
+            await pintarNotas(ficha);
+        } catch (e) {
+            console.error(e);
+            alert('No se pudo guardar la factura: ' + (e.message || ''));
+            btnFac.disabled = false; btnFac.textContent = 'GUARDAR N.º DE FACTURA';
         }
     };
     document.getElementById('btnAgregarNota').onclick = async () => {
@@ -1513,7 +1567,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
                 const nombre = String(cleanData.nombre_completo || '').split(' ')[0];
                 // Textos pegados a https://juliealisados.com/politica-garantia.html (leída en vivo 10-dic-2026)
                 const g = garantiaGuardada;
-                const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de hoy en Julie Alisados (folio #${cleanData.consecutivo}, ${cleanData.procedimiento || ''}).\n\nGarantía: ${g.corto}.\nPara solicitarla, escríbenos a este WhatsApp dentro de ese plazo con un video de tu cabello recién lavado y secado con secador, sin plancha, y cuéntanos qué productos usaste.\n\nCuidados: champú y productos sin sal y de pH balanceado; lava tu cabello como mínimo cada 2 días (lo ideal es a diario) y sécalo con secador después de cada lavado; no duermas con el cabello mojado; evita piscina, mar, aguas termales, agua muy caliente y cloro.\n\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
+                const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de hoy en Julie Alisados (folio #${cleanData.consecutivo}, ${cleanData.procedimiento || ''}).\n\nGarantía: ${g.corto}.${retoqueSugerido(cleanData.procedimiento) ? `\nTu próximo retoque: ${retoqueSugerido(cleanData.procedimiento).texto} (el alisado dura de 4 a 6 meses según tu cabello y tus cuidados).` : ''}\nPara solicitarla, escríbenos a este WhatsApp dentro de ese plazo con un video de tu cabello recién lavado y secado con secador, sin plancha, y cuéntanos qué productos usaste.\n\nCuidados: champú y productos sin sal y de pH balanceado; lava tu cabello como mínimo cada 2 días (lo ideal es a diario) y sécalo con secador después de cada lavado; no duermas con el cabello mojado; evita piscina, mar, aguas termales, agua muy caliente y cloro.\n\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
                 const compartido = await generatePDF({ texto });
                 // Sin "Compartir" (PC): el PDF se descarga y se abre el chat con el texto para adjuntarlo
                 if (compartido !== true) {

@@ -58,6 +58,15 @@ export const SERVICIOS_TERAPIA_7 = ['Reposición Aminoácidos', 'RE-CODE', 'Bioc
 const lista = (p) => String(p || '').split(',').map((s) => s.trim()).filter(Boolean);
 const fmt = (d) => new Date(d).toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' });
 
+/** Retoque sugerido (11-dic): la web dice que el alisado dura de 4 a 6 meses segun el cabello y los cuidados (alisados.html, leida 10-dic). Solo para alisados completos. */
+export function retoqueSugerido(procedimiento, fecha = new Date()) {
+    if (!lista(procedimiento).some((s) => SERVICIOS_ALISADO.includes(s) && s !== 'Retoque de Raíz')) return null;
+    const mas = (n) => { const d = new Date(fecha); d.setMonth(d.getMonth() + n); return d; };
+    const desde = mas(4), hasta = mas(6);
+    const mes = (d) => d.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+    return { desde, hasta, texto: `entre ${mes(desde)} y ${mes(hasta)}` };
+}
+
 /** Dias de garantia que da la politica publicada a un procedimiento (el mayor si hay varios); null si la web no fija plazo. */
 export function diasGarantiaDe(procedimiento) {
     const l = lista(procedimiento);
