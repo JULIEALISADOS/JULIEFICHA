@@ -1555,7 +1555,8 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         }
 
         // --- PRUEBA DE CONSENTIMIENTOS (version del texto, huella, fecha y dispositivo) ---
-        const textoConsent = document.querySelector('.consent-doc')?.innerText || '';
+        // 11-dic: se guarda el texto COMPLETO que la clienta leyó y firmó (consentimiento + política de garantía y poscuidados), para el PDF y como prueba
+        const textoConsent = [...document.querySelectorAll('#step6 .consent-doc')].map((e) => e.innerText.trim()).join('\n\n') || '';
         if (textoConsent.length < 200) throw new Error('No se pudo leer el texto del consentimiento para dejar la prueba. Recarga la página e intenta de nuevo.');
         const huella = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(b => b.toString(16).padStart(2, '0')).join('');
         const marcado = (id) => !!document.getElementById(id)?.checked;
@@ -1565,6 +1566,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
             plan_acordado: (() => { const p = planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo, valor_sugerido_cop: window.__precioSugerido || null, precio_fuente: window.__precioInfo ? `${window.__precioInfo.fuente} · tabla ${window.__precioInfo.version}` : null, motivo_diferencia: document.getElementById('motivoPrecioInput')?.value || null, paga_con_addi: document.getElementById('addiInput')?.value === 'Si', texto_visto: document.getElementById('resumenFirma')?.innerText || '' }; })(),
             tiempos: { inicio_diagnostico_iso: document.getElementById('horaInicioInput')?.value || null, firma_clienta_iso: new Date().toISOString() },
             huella_texto_sha256: await huella(textoConsent),
+            texto_consentimiento: textoConsent,
             fecha_hora_iso: new Date().toISOString(),
             dispositivo: navigator.userAgent,
             confirmacion_codigo: getOtpEvidencia(),

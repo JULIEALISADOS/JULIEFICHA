@@ -221,6 +221,10 @@ export async function generatePDF(opciones = {}) {
                 h1 = drawField('Valor total acordado', cop(pa.valor_cop) + (pa.incluye_recargo_largo_abundante ? ' (incluye recargo largo/abundante)' : ''), col1, 80);
                 h2 = drawField('Abono / Saldo', pa.abono_cop ? `${cop(pa.abono_cop)} / ${cop(pa.saldo_cop)}` : 'Sin abono', col2, 80);
                 y += Math.max(h1, h2);
+                if (pa.valor_sugerido_cop || pa.paga_con_addi || pa.motivo_diferencia) {
+                    const partes = [pa.valor_sugerido_cop ? ('Precio sugerido por la ficha: ' + cop(pa.valor_sugerido_cop) + (pa.precio_fuente ? ' (' + pa.precio_fuente + ')' : '')) : '', pa.motivo_diferencia ? ('Motivo de la diferencia: ' + pa.motivo_diferencia) : (pa.valor_sugerido_cop ? 'Valor igual al sugerido' : ''), pa.paga_con_addi ? 'Pago con Addi (tarifa regular)' : ''].filter(Boolean);
+                    y += drawField('Precio: origen y motivo', partes.join(' · '), col1, pageWidth - 40);
+                }
             }
         }
 
@@ -349,19 +353,27 @@ export async function generatePDF(opciones = {}) {
         y += 5;
         doc.setFontSize(7.5); doc.setFont('helvetica', 'normal');
         // 11-dic (Director): el resumen del consentimiento sale del/los servicios de esta ficha
-        const textoConsentPDF = consentimientoPara(getVal('procedimiento')).pdf;
+        // 11-dic (Director: "el PDF debe mostrar todo"): se imprime el consentimiento COMPLETO que la clienta firmó (guardado en la prueba
+        // desde la v18.27) y la política de garantía + poscuidados; en fichas anteriores, el resumen del servicio.
+        const textoCompleto = evid?.texto_consentimiento || '';
+        const textoConsentPDF = textoCompleto || consentimientoPara(getVal('procedimiento')).pdf;
         const lineasConsent = doc.splitTextToSize(textoConsentPDF, pageWidth - 40);
-        const altoConsent = 14 + lineasConsent.length * 3.3; // el recuadro se ajusta al texto (antes quedaba medio vacío)
-        doc.setFillColor(252, 252, 252);
-        doc.setDrawColor(220, 220, 220);
-        doc.roundedRect(15, y, pageWidth - 30, altoConsent, 2, 2, 'FD');
-
-        doc.setTextColor(...colors.dark);
-        doc.text(lineasConsent, 20, y + 6);
-
-        // Autorización de fotos (en ficha guardada: la prueba guardada)
+        const altoPagC = doc.internal.pageSize.getHeight();
         const pubOk = (ficha && evid?.aceptados && 'fotos_publicidad' in evid.aceptados) ? !!evid.aceptados.fotos_publicidad : !!f.querySelector('[name="autoriza_publicidad"]')?.checked;
         const autPub = pubOk ? "SÍ AUTORIZA" : "NO AUTORIZA";
+        doc.setFontSize(7.5); doc.setFont('helvetica', 'normal');
+        let iL = 0, altoConsent = 0;
+        while (iL < lineasConsent.length || iL === 0) {
+            const caben = Math.max(8, Math.floor((altoPagC - 26 - y - 14) / 3.3));
+            const trozo = lineasConsent.slice(iL, iL + caben);
+            altoConsent = 14 + trozo.length * 3.3;
+            doc.setFillColor(252, 252, 252); doc.setDrawColor(220, 220, 220);
+            doc.roundedRect(15, y, pageWidth - 30, altoConsent, 2, 2, 'FD');
+            doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...colors.dark);
+            doc.text(trozo, 20, y + 6);
+            iL += caben;
+            if (iL < lineasConsent.length) { doc.addPage(); y = 15; doc.setFillColor(...colors.gold); doc.rect(0, 0, pageWidth, 3, 'F'); } else break;
+        }
         doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...colors.gold);
         doc.text(`AUTORIZACIÓN USO PUBLICITARIO DE IMAGEN: ${autPub}`, 20, y + altoConsent - 4);
 
@@ -426,6 +438,7 @@ export async function generatePDF(opciones = {}) {
                 `Consentimiento informado del servicio: ${chk('authCheckbox')}`,
                 `Plan de trabajo: ${chk('planTrabajoCheckbox')}`,
                 (() => { let ev = null; try { ev = JSON.parse(f.querySelector('[name="consent_evidencia"]')?.value || 'null'); } catch (e) { ev = null; } const vence = ev?.aceptados?.garantia_vence_iso ? new Date(ev.aceptados.garantia_vence_iso) : sumarDias(new Date(), POLITICA_GARANTIA.diasVigencia); const cuid = (evid?.aceptados?.cuidados_entregados ?? ev?.aceptados?.cuidados_entregados) ?? document.getElementById('cuidadosCheckbox')?.checked; const gtxt = ev?.aceptados?.garantia_texto || `Garantía de ${POLITICA_GARANTIA.diasVigencia} días calendario, vigente hasta: ${fmtFechaLarga(vence)}`; return `${gtxt} | Indicaciones de cuidado entregadas: ${cuid ? 'SI' : 'NO'}`; })(),
+                `Leí y entendí la política de garantía y los poscuidados: ${(() => { const v = evid?.aceptados?.leyo_garantia_y_poscuidados; return v === undefined ? (document.getElementById('poscuidadosCheckbox')?.checked ? 'SI' : (ficha ? 'NO REGISTRADO (ficha anterior)' : 'NO')) : (v ? 'SI' : 'NO'); })()}`,
                 `Acuerdo de firma electrónica: ${chk('acuerdoFirmaCheckbox')}`,
                 (() => { try { const e = (ficha && evid?.confirmacion_codigo) || JSON.parse(f.querySelector('[name="otp_evidencia"]')?.value || 'null'); return e && e.canal ? `Código confirmado por ${e.canal} (${e.destino_enmascarado}) el ${new Date(e.verificado_iso).toLocaleString('es-CO')}` : 'Código de confirmación: no se usó (firma en pantalla)'; } catch { return 'Código de confirmación: no se usó (firma en pantalla)'; } })(),
                 `Tratamiento de datos personales y de salud capilar (Ley 1581): ${chk('datosCheckbox')}`,
