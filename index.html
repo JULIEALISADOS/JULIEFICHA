@@ -123,7 +123,7 @@
                         <h1>FICHA TÉCNICA JULIE</h1>
                         <p>Diagnóstico Profesional Capilar</p>
                     </div>
-                    <span class="version-badge">v18.19 · 11-dic</span>
+                    <span class="version-badge">v18.20 · 11-dic</span>
                 </div>
                 <div class="header-actions">
                     <button type="button" id="headerHistoryBtn" class="btn-refresh hidden" onclick="triggerQuickHistory()" title="Ver Historial de la Cliente" style="background:var(--gold-primary); color:white; border:none;">
@@ -238,7 +238,7 @@
                         </div>
                         <div class="form-group full-width">
                             <label class="required">NÚMERO DE DOCUMENTO</label>
-                            <input type="number" name="numero_documento" id="docNumberInput" required enterkeyhint="next">
+                            <input type="text" name="numero_documento" id="docNumberInput" required enterkeyhint="next" inputmode="numeric" autocomplete="off" autocapitalize="characters" maxlength="20">
                         </div>
                         <div class="form-group full-width">
                             <label class="required">EDAD (AÑOS)</label>
@@ -723,7 +723,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=11.4"></script>
+    <script type="module" src="js/app.js?v=11.5"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

@@ -40,7 +40,9 @@ export function borrarBorrador() {
     try { localStorage.removeItem(KEY); } catch { /* nada */ }
 }
 
-const norm = (t) => String(t || '').trim().toLowerCase();
+// 11-dic (auditoría de GPT): al restaurar, un servicio quedaba guardado pero desmarcado. Se compara sin tildes,
+// sin guiones suaves ("Ozono­terapia") y, en las opciones con descripción, solo la palabra en negrita.
+const norm = (t) => String(t || '').replace(/­/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
 export function aplicarBorrador(form, b) {
     const c = b.campos;
@@ -56,7 +58,10 @@ export function aplicarBorrador(form, b) {
         if (!h.value || h.id === 'sedeInput' || h.id === 'hairTypeInput') return;
         const vals = h.value.split(',').map(norm).filter(Boolean);
         const cont = h.closest('.form-group') || h.closest('.form-grid > div');
-        cont?.querySelectorAll('.chip, .chip-sm, .btn-option').forEach((ch) => ch.classList.toggle('active', vals.includes(norm(ch.innerText))));
+        cont?.querySelectorAll('.chip, .chip-sm, .btn-option').forEach((ch) => {
+            if (ch.getAttribute('onclick')?.includes('agregarTexto')) return; // botones de llenar texto, no de elegir
+            ch.classList.toggle('active', vals.includes(norm(ch.querySelector('strong')?.innerText || ch.innerText)));
+        });
     });
     const sede = form.querySelector('#sedeInput')?.value; if (sede) setSede(sede);
     const pelo = form.querySelector('#hairTypeInput')?.value;

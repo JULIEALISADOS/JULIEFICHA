@@ -2,7 +2,7 @@
  * Historia clinica capilar por clienta (solo administracion): ficha longitudinal con alertas, linea de tiempo de visitas,
  * evolucion de los indicadores tecnicos, fotos antes/despues y estado de garantia de cada visita.
  */
-import { fetchHistory, fetchGarantias } from './db.js';
+import { fetchHistoriaClinica, fetchGarantias } from './db.js';
 import { fmtFechaLarga } from './config.js';
 import { vigencia, ESTADOS } from './garantia.js';
 import { esc, safeId, safeUrl } from './sanitize.js';
@@ -90,7 +90,7 @@ export async function renderClinica() {
     const body = $('clinicaBody'); if (!body) return;
     body.innerHTML = caja('Cargando…');
     try {
-        const [f, g] = await Promise.all([fetchHistory(), fetchGarantias()]);
+        const [f, g] = await Promise.all([fetchHistoriaClinica(), fetchGarantias()]);
         datos = { fichas: f || [], garantias: g || [] };
         body.innerHTML = docActual ? vistaCliente(docActual) : vistaBusqueda();
     } catch (e) { body.innerHTML = caja('No se pudo cargar: ' + esc(e.message || 'error')); }

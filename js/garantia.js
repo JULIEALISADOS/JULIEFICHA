@@ -37,6 +37,8 @@ export function vigencia(fechaServicio, hoy = new Date(), diasPlazo = P.diasVige
 
 /** Una solicitud presentada en `fechaSolicitud` es procesable solo si cae dentro de los 20 dias. */
 export function solicitudEnPlazo(fechaServicio, fechaSolicitud = new Date(), diasPlazo = P.diasVigencia) {
+    // 11-dic (auditoría de GPT): una solicitud fechada ANTES del servicio no es válida
+    if (soloFecha(fechaSolicitud) < soloFecha(fechaServicio)) return false;
     return soloFecha(fechaSolicitud) <= soloFecha(vigencia(fechaServicio, fechaSolicitud, diasPlazo).vence);
 }
 

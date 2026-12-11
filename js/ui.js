@@ -92,6 +92,16 @@ export function validateStep(idx, steps) {
         if (type === 'TI' && age >= 18) { alert('⚠️ Tarjeta de Identidad es solo para menores de 18 años.'); return false; }
         if (type === 'CC' && (age < 18 || age > 99)) { alert('⚠️ Cédula es solo para mayores de 18 años (18-99).'); return false; }
     }
+    if (idx === 5) {
+        // 11-dic (auditoría de GPT): un abono mayor que el valor mostraba saldo $0 sin avisar el exceso
+        const n = (id) => Number(String(document.getElementById(id)?.value || '').replace(/\D/g, '')) || 0;
+        const valor = n('valorAcordadoInput'), abono = n('abonoInput');
+        if (valor > 0 && abono > valor) {
+            document.getElementById('abonoInput')?.closest('.form-group')?.classList.add('error');
+            alert('⚠️ El abono ($' + abono.toLocaleString('es-CO') + ') es mayor que el valor del servicio ($' + valor.toLocaleString('es-CO') + '). Revisa las cifras.');
+            return false;
+        }
+    }
     if (idx === 2) {
         const motivo = document.getElementById('motivoVisitaGroup');
         if (motivo && !motivo.classList.contains('hidden') && !document.getElementById('motivo_visitaInput')?.value) {

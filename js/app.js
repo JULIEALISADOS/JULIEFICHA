@@ -914,6 +914,16 @@ window.directPDF = async (consecutivo) => {
 // ======================== DOCUMENT LOOKUP ========================
 const docInput = document.getElementById('docNumberInput');
 if (docInput) {
+    // 11-dic (auditoría de GPT): el campo era numérico y Chrome borraba las letras de un pasaporte.
+    // Ahora es texto: CC, TI y CE solo dígitos (teclado numérico); pasaporte letras y números.
+    const soloNumerico = () => ['CC', 'TI', 'CE'].includes(document.getElementById('docType')?.value || 'CC');
+    const ajustarDoc = () => {
+        docInput.setAttribute('inputmode', soloNumerico() ? 'numeric' : 'text');
+        const limpio = soloNumerico() ? docInput.value.replace(/\D/g, '') : docInput.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (limpio !== docInput.value) docInput.value = limpio;
+    };
+    docInput.addEventListener('input', ajustarDoc);
+    document.getElementById('docType')?.addEventListener('change', ajustarDoc);
     // Campos que la app llenó sola (para poder deshacerlos si cambian la cédula)
     let autollenados = [];
     const limpiarAutollenado = () => {
@@ -1507,6 +1517,13 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
             const folio = await insertFicha(dbPayload);
             if (!folio) throw new Error('El servidor no devolvió el folio');
             cleanData.consecutivo = String(folio); // folio REAL asignado por el servidor
+            // 11-dic (auditoría de GPT): la copia para la clienta salía con "Ficha #---" y "sin guardar (borrador)",
+            // sin la huella ni la hora de la firma. Se cargan en el formulario el folio real y la prueba firmada
+            // (la tableta no puede volver a leer la ficha, solo crearla).
+            const campoFolio = document.getElementById('fichaID'); if (campoFolio) campoFolio.value = cleanData.consecutivo;
+            let campoEvid = form.querySelector('[name="consent_evidencia"]');
+            if (!campoEvid) { campoEvid = document.createElement('input'); campoEvid.type = 'hidden'; campoEvid.name = 'consent_evidencia'; form.appendChild(campoEvid); }
+            campoEvid.value = cleanData.consent_evidencia || '';
             window.__fichaGuardada = true; borrarBorrador(); // ya quedó guardada en la base: el borrador local sobra (y no se vuelve a crear)
         } catch (dbError) {
             alert('❌ Error al guardar: ' + (dbError.message || dbError) + '\nNo cierres la página: toca Guardar otra vez (no se duplicará la ficha).');

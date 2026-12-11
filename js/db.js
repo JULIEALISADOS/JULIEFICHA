@@ -172,7 +172,18 @@ export const fetchNextID = async () => {
 export const fetchHistory = async () => {
     if (MODO_ABIERTO) return localApi.fetchHistory();
     // Sin firmas ni evidencia (pesan mucho): el detalle completo se pide por folio.
-    const { data, error } = await sb.from('fichas').select('id, consecutivo, created_at, sede, nombre_completo, numero_documento, telefono, procedimiento, estilista_responsable, foto_antes_url, video_url').order('created_at', { ascending: false }).limit(1000);
+    const { data, error } = await sb.from('fichas').select('id, consecutivo, created_at, sede, nombre_completo, numero_documento, telefono, procedimiento, estilista_responsable, foto_antes_url, video_url, folio_origen_garantia').order('created_at', { ascending: false }).limit(1000);
+    falla(error);
+    return data || [];
+};
+
+// 11-dic (auditoría de GPT): la HISTORIA CLÍNICA (solo administración) necesita los antecedentes clínicos para sus alertas.
+// Antes usaba fetchHistory, que NO trae alergias, dermatitis, caída, edad ni observaciones del cuero: mostraba
+// "Sin alertas" aunque existieran. Sigue sin traer firmas ni fotos.
+export const fetchHistoriaClinica = async () => {
+    if (MODO_ABIERTO) return localApi.fetchHistory();
+    const cols = 'id, consecutivo, created_at, sede, tipo_documento, numero_documento, nombre_completo, telefono, email, edad, procedimiento, estilista_responsable, porcentaje_liso, tecnica_utilizada, tipo_cabello, tipo_cliente, folio_origen_garantia, alergias, alergias_descripcion, embarazo, consent_meds, dermatitis, caida, descamacion, observaciones_cuero, observaciones_diagnostico, procesos_quimicos, terapias_capilares, frecuencia_lavado, porosidad, elasticidad, resistencia, densidad, estado_medios, estado_puntas, foto_antes_url, foto_despues_url, consent_evidencia';
+    const { data, error } = await sb.from('fichas').select(cols).order('created_at', { ascending: false }).limit(1000);
     falla(error);
     return data || [];
 };
