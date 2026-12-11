@@ -65,7 +65,7 @@ async function login() {
     if (!userEl || !passEl || !errorEl) return;
 
     const user = userEl.value.trim();
-    const pass = passEl.value.trim();
+    const pass = passEl.value;
     errorEl.classList.add('hidden');
 
     if (!user || !pass) {
@@ -104,7 +104,7 @@ async function login() {
             }
             loginSuccess(authResult.role);
         } else {
-            errorEl.innerText = "❌ Credenciales incorrectas.";
+            errorEl.innerText = "Revisa el correo de tu cuenta y la contraseña. Si olvidaste la contraseña, puedes pedir un enlace."; 
             errorEl.classList.remove('hidden');
         }
     } catch (e) {
@@ -112,24 +112,10 @@ async function login() {
         errorEl.innerText = "❌ Error de conexión con la base de datos.";
         errorEl.classList.remove('hidden');
     } finally {
-        if (loginBtn) { loginBtn.disabled = false; loginBtn.innerText = 'Ingresar'; }
+        if (loginBtn) { loginBtn.disabled = false; loginBtn.innerText = 'ENTRAR'; }
     }
 }
 
-window.togglePass = () => {
-    const p = document.getElementById('loginPass');
-    const i = document.getElementById('passIcon');
-    if (p && i) {
-        if (p.type === 'password') {
-            p.type = 'text';
-            i.setAttribute('data-lucide', 'eye-off');
-        } else {
-            p.type = 'password';
-            i.setAttribute('data-lucide', 'eye');
-        }
-    }
-    if (window.lucide) window.lucide.createIcons();
-};
 
 // Segundo factor del administrador (aplicacion de autenticacion en el celular). Sin esto la base no le muestra las fichas.
 async function exigirMfa() {
@@ -178,14 +164,18 @@ function loginSuccess(role) {
 
 function applyRoleUI(role) {
     const isOwnerOrAdmin = (role === 'admin');
-    
+    // 11-dic (orden del Director): CALL CENTER = atención al usuario. Ve historial, historia clínica y garantías (y trabaja las garantías),
+    // agrega notas; NO crea fichas, NO borra, NO ve Control ni Estilistas, NO cierra servicios. La base lo impone (es_consulta()).
+    const isCC = (role === 'callcenter');
+    const verTodo = isOwnerOrAdmin || isCC;
+
     // 1. Botones de Cabecera
     const headerHistoryBtn = document.getElementById('headerHistoryBtn');
     const btnPdf = document.querySelector('.btn-pdf') || document.getElementById('pdfBtn');
     const changePassBtn = document.getElementById('changePassBtn');
 
-    if (headerHistoryBtn) headerHistoryBtn.style.display = isOwnerOrAdmin ? 'inline-flex' : 'none';
-    if (btnPdf) btnPdf.style.display = isOwnerOrAdmin ? 'inline-flex' : 'none';
+    if (headerHistoryBtn) headerHistoryBtn.style.display = verTodo ? 'inline-flex' : 'none';
+    if (btnPdf) btnPdf.style.display = verTodo ? 'inline-flex' : 'none';
     // La clave de la cuenta de la sede la cambia solo la administracion (la tablet no la puede cambiar).
     if (changePassBtn) changePassBtn.style.display = 'none';
 
@@ -197,20 +187,21 @@ function applyRoleUI(role) {
     // además la base solo entrega esos datos a es_admin). Estaban ocultas desde el 19-nov ("beta simple").
     if (cardControl) cardControl.style.display = isOwnerOrAdmin ? 'flex' : 'none';
     const cardClinica = document.getElementById('cardClinica');
-    if (cardClinica) cardClinica.style.display = isOwnerOrAdmin ? 'flex' : 'none';
+    if (cardClinica) cardClinica.style.display = verTodo ? 'flex' : 'none';
     const cardGarantias = document.getElementById('cardGarantias');
-    if (cardGarantias) cardGarantias.style.display = isOwnerOrAdmin ? 'flex' : 'none';
+    if (cardGarantias) cardGarantias.style.display = verTodo ? 'flex' : 'none';
     const cardNewFicha = document.getElementById('cardNewFicha');
 
     // 24-nov: la tablet tambien ve "Fichas de hoy" (solo las de HOY de su sede, solo lectura + notas adicionales)
     if (cardHistory) {
         cardHistory.style.display = 'flex';
-        const h = cardHistory.querySelector('h3'); if (h) h.textContent = isOwnerOrAdmin ? 'HISTORIAL' : 'FICHAS DE HOY';
-        const p = cardHistory.querySelector('p, span:not(:first-child)'); if (p && !isOwnerOrAdmin) p.textContent = 'Revisar y agregar nota o foto del después';
+        const h = cardHistory.querySelector('h3'); if (h) h.textContent = verTodo ? 'HISTORIAL' : 'FICHAS DE HOY';
+        const p = cardHistory.querySelector('p, span:not(:first-child)'); if (p && !verTodo) p.textContent = 'Revisar y agregar nota o foto del después';
     }
     if (cardStylists) cardStylists.style.display = isOwnerOrAdmin ? 'flex' : 'none';
-    
+
     if (cardNewFicha) {
+        cardNewFicha.style.display = isCC ? 'none' : '';
         if (!isOwnerOrAdmin) {
             cardNewFicha.style.gridColumn = '1 / -1';
             cardNewFicha.style.padding = '35px 25px';
@@ -225,13 +216,15 @@ function applyRoleUI(role) {
     const navTeam = document.getElementById('navItemStylists') || document.querySelector('.nav-item:nth-child(4)');
     if (navHistory) navHistory.style.display = 'flex';
     if (navTeam) navTeam.style.display = isOwnerOrAdmin ? 'flex' : 'none';
+    // El call center no crea fichas: se oculta "Nuevo" en la barra inferior
+    const navNuevo = document.querySelectorAll('.nav-item')[1]; if (navNuevo) navNuevo.style.display = isCC ? 'none' : '';
 
     // 4. Modal de Éxito: Ocultar PDF en modo Tablet
     const modalPdfBtn = document.getElementById('modalPdfBtn');
     const modalNextFichaBtn = document.getElementById('modalNextFichaBtn');
     const modalActionGroup = document.getElementById('modalActionGroup');
 
-    if (modalPdfBtn) modalPdfBtn.style.display = isOwnerOrAdmin ? 'flex' : 'none';
+    if (modalPdfBtn) modalPdfBtn.style.display = verTodo ? 'flex' : 'none';
     if (modalActionGroup && !isOwnerOrAdmin) {
         modalActionGroup.style.gridTemplateColumns = '1fr';
     } else if (modalActionGroup) {
@@ -242,6 +235,8 @@ function applyRoleUI(role) {
     if (!isOwnerOrAdmin) {
         document.getElementById('stylistSection')?.classList.add('hidden');
         document.getElementById('controlSection')?.classList.add('hidden');
+    }
+    if (!verTodo) {
         document.getElementById('garantiasSection')?.classList.add('hidden');
         document.getElementById('clinicaSection')?.classList.add('hidden');
     }
@@ -268,16 +263,9 @@ if (document.getElementById('loginForm')) {
 }
 
 window.togglePass = function () {
-    const passInput = document.getElementById('loginPass');
-    const eyeIcon = document.getElementById('eyeIcon');
-    if (passInput.type === 'password') {
-        passInput.type = 'text';
-        eyeIcon?.setAttribute('data-lucide', 'eye-off');
-    } else {
-        passInput.type = 'password';
-        eyeIcon?.setAttribute('data-lucide', 'eye');
-    }
-    window.lucide?.createIcons();
+    const campo = document.getElementById('loginPass');
+    campo.type = campo.type === 'password' ? 'text' : 'password';
+    document.getElementById('toggleLoginPass').textContent = campo.type === 'password' ? 'Mostrar contraseña' : 'Ocultar contraseña';
 };
 
 function logout() {
@@ -559,6 +547,9 @@ window.switchTab = function (tab) {
 
     if (tab === 'home') {
         homeSection?.classList.remove('hidden');
+    } else if (tab === 'new' && localStorage.getItem('julie_role') === 'callcenter') {
+        alert('🔒 El call center no crea fichas. Usa Historial, Historia clínica o Garantías.');
+        homeSection?.classList.remove('hidden');
     } else if (tab === 'new') {
         // Marketing: ViewContent y AddToCart en TikTok al iniciar nueva ficha
         if (false /* rastreador quitado 18-nov */) {
@@ -606,14 +597,14 @@ window.switchTab = function (tab) {
         // La tablet ve SOLO las fichas de HOY de su sede (lo controla la base); el administrador ve todas.
         const role = localStorage.getItem('julie_role');
         const aviso = document.getElementById('avisoHistorialHoy');
-        if (aviso) aviso.classList.toggle('hidden', role === 'admin');
+        if (aviso) aviso.classList.toggle('hidden', role === 'admin' || role === 'callcenter');
         historySection?.classList.remove('hidden');
         document.querySelectorAll('.nav-item')[2]?.classList.add('active');
         document.querySelector('.btn-back')?.classList.remove('hidden');
         renderHistory();
     } else if (tab === 'clinica') {
-        if (localStorage.getItem('julie_role') !== 'admin') {
-            alert('🔒 Acceso restringido. Solo la administración puede ver la historia clínica.');
+        if (!['admin', 'callcenter'].includes(localStorage.getItem('julie_role'))) {
+            alert('🔒 Acceso restringido. Solo la administración y el call center pueden ver la historia clínica.');
             homeSection?.classList.remove('hidden');
             return;
         }
@@ -621,8 +612,8 @@ window.switchTab = function (tab) {
         document.querySelector('.btn-back')?.classList.remove('hidden');
         renderClinica();
     } else if (tab === 'garantias') {
-        if (localStorage.getItem('julie_role') !== 'admin') {
-            alert('🔒 Acceso restringido. Solo la administración puede ver las garantías.');
+        if (!['admin', 'callcenter'].includes(localStorage.getItem('julie_role'))) {
+            alert('🔒 Acceso restringido. Solo la administración y el call center pueden ver las garantías.');
             homeSection?.classList.remove('hidden');
             return;
         }
@@ -713,7 +704,7 @@ async function renderHistory(filter = '') {
                     <button onclick="borrarFicha('${safeId(item.consecutivo)}')" class="btn-delete-mini${localStorage.getItem('julie_role') === 'admin' ? '' : ' hidden'}" title="Borrar ficha (solo administrador)" style="background:#fff0f0; border:1px solid #ffcccc; padding:8px 12px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff4d4d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </button>
-                    <button onclick="directPDF('${safeId(item.consecutivo)}')" class="btn-pdf-list${localStorage.getItem('julie_role') === 'admin' ? '' : ' hidden'}" style="background:var(--gold-gradient); color:white; border:none; padding:8px 12px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+                    <button onclick="directPDF('${safeId(item.consecutivo)}')" class="btn-pdf-list${['admin', 'callcenter'].includes(localStorage.getItem('julie_role')) ? '' : ' hidden'}" style="background:var(--gold-gradient); color:white; border:none; padding:8px 12px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>
                     </button>
                 </div>`;
@@ -1165,9 +1156,10 @@ async function pintarNotas(ficha) {
     const cobrado = cobradoDe(fin?.texto);
     const inputSt = 'width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:1rem; box-sizing:border-box;';
     const formFactura = `<div style="display:grid; gap:6px; margin-top:8px;"><label style="font-size:0.78rem; font-weight:bold;">N.º DE FACTURA DE SIIGO (la pone quien factura)</label><input type="text" id="cierreFacturaSolo" placeholder="Ej.: FV-2-5750" autocapitalize="characters" style="${inputSt}"><button type="button" id="btnGuardarFactura" style="background:#37474f; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:bold; cursor:pointer;">GUARDAR N.º DE FACTURA</button></div>`;
+    const esCC = localStorage.getItem('julie_role') === 'callcenter'; // el call center ve el cierre, pero no lo hace ni pone facturas
     const bloqueFin = fin
-        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.${cobrado != null ? `<br>💵 Cobrado ${esc(dinero(cobrado))}${acordado ? ` (acordado ${esc(dinero(acordado))})` : ''}${acordado && cobrado !== acordado ? ' <strong style="color:#c0392b;">⚠ distinto de lo acordado</strong>' : ''}${cobrado === 0 ? ` · motivo: ${esc((/sin cobro: ([^·]+)/.exec(fin?.texto || '') || [, '—'])[1].trim())}` : ''}` : ''}<br>${facturaNo ? `🧾 Factura Siigo <strong>${esc(facturaNo)}</strong>` : (cobrado === 0 ? '🧾 Sin cobro: no requiere factura' : '<strong style="color:#c0392b;">🧾 Falta el N.º de factura de Siigo</strong>')}${facturaNo || cobrado === 0 ? '' : formFactura}</div>`
-        : `<div style="padding:12px; border-radius:12px; background:#f3faf4; border:1px solid #cfe8d3; margin-bottom:10px; display:grid; gap:8px;">
+        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.${cobrado != null ? `<br>💵 Cobrado ${esc(dinero(cobrado))}${acordado ? ` (acordado ${esc(dinero(acordado))})` : ''}${acordado && cobrado !== acordado ? ' <strong style="color:#c0392b;">⚠ distinto de lo acordado</strong>' : ''}${cobrado === 0 ? ` · motivo: ${esc((/sin cobro: ([^·]+)/.exec(fin?.texto || '') || [, '—'])[1].trim())}` : ''}` : ''}<br>${facturaNo ? `🧾 Factura Siigo <strong>${esc(facturaNo)}</strong>` : (cobrado === 0 ? '🧾 Sin cobro: no requiere factura' : '<strong style="color:#c0392b;">🧾 Falta el N.º de factura de Siigo</strong>')}${facturaNo || cobrado === 0 || esCC ? '' : formFactura}</div>`
+        : esCC ? '' : `<div style="padding:12px; border-radius:12px; background:#f3faf4; border:1px solid #cfe8d3; margin-bottom:10px; display:grid; gap:8px;">
             <strong style="color:#1b5e20;">CERRAR EL SERVICIO</strong>
             <label style="font-size:0.78rem; font-weight:bold;">VALOR COBRADO FINAL (COP)${acordado ? ` · acordado ${esc(dinero(acordado))}` : ''}</label>
             <input type="text" id="cierreCobrado" inputmode="numeric" placeholder="Ej.: 250.000" value="${acordado ? esc(Number(acordado).toLocaleString('es-CO')) : ''}" oninput="formatearPesos(this)" style="${inputSt}">

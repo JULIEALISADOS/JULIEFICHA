@@ -42,7 +42,9 @@
                     await Promise.all(cacheNames.map(name => caches.delete(name)));
                     localStorage.setItem('julie_app_version', APP_VERSION);
                     // Forzar recarga omitiendo cache del navegador
-                    window.location.href = window.location.href.split('?')[0] + '?v=' + Date.now();
+                    const destino = new URL(window.location.href);
+                    destino.searchParams.set('v', String(Date.now()));
+                    window.location.replace(destino.href);
                 } catch (e) { console.error('Error in force update:', e); }
             }
         }
@@ -76,27 +78,26 @@
     <div id="loginSection" class="login-container hidden">
         <div class="login-box">
             <img src="logo.png" alt="Logo" class="login-logo">
-            <h2>Acceso Seguro <small style="font-size: 0.8rem; vertical-align: middle; opacity: 0.6;">BETA</small></h2>
-            <p>Ingresa tus credenciales para continuar</p>
+            <h2>Entrar a la ficha técnica</h2>
             <form id="loginForm">
                 <div class="form-group" style="text-align:left;">
-                    <label>Usuario / Email</label>
-                    <input type="text" id="loginEmail" placeholder="Ingresa tu usuario" autocomplete="username">
+                    <label for="loginEmail">Correo de tu cuenta JulieFicha</label>
+                    <input type="email" id="loginEmail" required inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" autocomplete="username">
                 </div>
                 <div class="form-group" style="text-align:left; position:relative;">
-                    <label>Contraseña</label>
-                    <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password">
-                    <button type="button" onclick="togglePass()" style="position:absolute; right:10px; top:35px; background:none; border:none; color:#999; cursor:pointer;"><i id="passIcon" data-lucide="eye"></i></button>
+                    <label for="loginPass">Contraseña</label>
+                    <input type="password" id="loginPass" required enterkeyhint="go" placeholder="••••••••" autocomplete="current-password">
+                    <button type="button" id="toggleLoginPass" aria-controls="loginPass" onclick="togglePass()" style="min-height:44px;background:none;border:0;text-decoration:underline;">Mostrar contraseña</button>
                 </div>
                 <div style="margin-bottom:20px;"></div>
                 <button type="submit" class="btn-primary" style="width:100%;">ENTRAR</button>
             </form>
-            <button type="button" onclick="abrirRecuperar()" style="background:none; border:none; color:var(--gold-primary); font-size:0.85rem; margin-top:12px; cursor:pointer; text-decoration:underline;">¿Olvidaste tu usuario o contraseña?</button>
+            <button type="button" onclick="abrirRecuperar()" style="background:none; border:none; color:var(--gold-primary); font-size:0.85rem; margin-top:12px; cursor:pointer; text-decoration:underline;">Olvidé mi contraseña</button>
             <div id="recuperarBox" class="hidden" style="text-align:left;">
                 <p style="font-size:0.85rem;">Tu <b>usuario es tu correo</b> de la cuenta. Escríbelo y te enviamos un enlace para crear una contraseña nueva.</p>
                 <div class="form-group"><label>Correo de tu cuenta</label><input type="email" id="recuperarEmail" placeholder="tucorreo@juliealisados.com" autocomplete="username" autocapitalize="off" autocorrect="off"></div>
                 <button type="button" id="recuperarBtn" class="btn-primary" style="width:100%;" onclick="enviarRecuperar()">ENVIAR ENLACE</button>
-                <p id="recuperarMsg" class="error-text hidden"></p>
+                <p aria-live="polite" id="recuperarMsg" class="error-text hidden"></p>
                 <button type="button" onclick="cerrarRecuperar()" style="background:none; border:none; color:#999; font-size:0.8rem; margin-top:10px; cursor:pointer; text-decoration:underline;">Volver a entrar</button>
             </div>
             <div id="claveNuevaBox" class="hidden" style="text-align:left;">
@@ -106,8 +107,7 @@
                 <button type="button" id="claveNuevaBtn" class="btn-primary" style="width:100%;" onclick="guardarClaveNueva()">GUARDAR CONTRASEÑA</button>
                 <p id="claveNuevaMsg" class="error-text hidden"></p>
             </div>
-            <p id="loginError" class="error-text hidden">Credenciales incorrectas</p>
-            <button onclick="forceUpdate()" style="background:none; border:none; color:var(--gold-primary); font-size:0.75rem; margin-top:15px; cursor:pointer; text-decoration:underline;">¿No puedes entrar? Pulsa aquí para limpiar el sistema</button>
+            <p role="alert" id="loginError" class="error-text hidden">Credenciales incorrectas</p>
         </div>
     </div>
 
@@ -123,7 +123,7 @@
                         <h1>FICHA TÉCNICA JULIE</h1>
                         <p>Diagnóstico Profesional Capilar</p>
                     </div>
-                    <span class="version-badge">v18.21 · 11-dic</span>
+                    <span class="version-badge">v18.22 · 11-dic</span>
                 </div>
                 <div class="header-actions">
                     <button type="button" id="headerHistoryBtn" class="btn-refresh hidden" onclick="triggerQuickHistory()" title="Ver Historial de la Cliente" style="background:var(--gold-primary); color:white; border:none;">
@@ -723,7 +723,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=11.6"></script>
+    <script type="module" src="js/app.js?v=11.7"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
