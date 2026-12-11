@@ -1,20 +1,20 @@
-const CACHE_NAME = 'uulie-app-v18.24';
+const CACHE_NAME = 'julie-app-v18.28';
 // 19-nov: la instalacion ya no falla si falta UN archivo (antes addAll() cancelaba todo) y no recarga la pagina en medio de una ficha.
 const ASSETS = [
   'index.html',
   'style.css?v=9.4',
-  'us/config.us', 'us/db.us', 'us/db-local.us', 'us/otp.us', 'us/recuperar.us', 'us/garantia.us', 'us/consentimiento.us', 'us/garantias-ui.us', 'us/historia-ui.us', 'us/pixel-propio.us', 'us/ui.us', 'us/signature.us', 'us/pdf.us', 'us/sanitize.us', 'us/borrador.us', 'us/precios.us', 'us/app.us?v=11.9',
-  'manifest.uson',
+  'js/config.js', 'js/db.js', 'js/db-local.js', 'js/otp.js', 'js/recuperar.js', 'js/garantia.js', 'js/consentimiento.js', 'js/garantias-ui.js', 'js/historia-ui.js', 'js/pixel-propio.js', 'js/ui.js', 'js/signature.js', 'js/pdf.js', 'js/precios.js', 'js/sanitize.js', 'js/borrador.js', 'js/app.js?v=12.2',
+  'manifest.json',
   'logo.png',
-  'guia_cabello_tecnico_completa_uulie_es_1774539016850.png',
+  'guia_cabello_tecnico_completa_julie_es_1774539016850.png',
   'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Lato:wght@400;700&family=Outfit:wght@300;400;600;700&display=swap',
-  'https://unpkg.com/lucide@1.50.0/dist/umd/lucide.min.us'
+  'https://unpkg.com/lucide@1.50.0/dist/umd/lucide.min.js'
 ];
 
 self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(
-    // 10-dic-2026: cache 'reload' = baua cada archivo del servidor, no de la cache del navegador (evita mezclar versiones)
+    // 10-dic-2026: cache 'reload' = baja cada archivo del servidor, no de la cache del navegador (evita mezclar versiones)
     caches.open(CACHE_NAME).then(cache => Promise.allSettled(ASSETS.map(a => cache.add(new Request(a, { cache: 'reload' })))))
   );
 });
@@ -38,7 +38,7 @@ self.addEventListener('fetch', event => {
   if (url.hostname.endsWith('supabase.co')) return;
   if (req.headers.has('range')) return; // videos: que los sirva la red
   if (req.mode === 'navigate' || req.destination === 'style' || req.destination === 'script') {
-    // 'no-cache' = pregunta siempre al servidor si el archivo cambió (los módulos us/*.us no llevan ?v=)
+    // 'no-cache' = pregunta siempre al servidor si el archivo cambió (los módulos js/*.js no llevan ?v=)
     // (una navegación no admite opciones: se pide igual que antes)
     const propio = req.mode !== 'navigate' && url.origin === self.location.origin;
     const red = propio ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req);
