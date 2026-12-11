@@ -3,6 +3,8 @@ import { getSignaturePads } from './signature.js';
 import { consentimientoPara } from './consentimiento.js';
 
 export async function generatePDF(opciones = {}) {
+    // 11-dic (Director: "sin filtraciones"): solo el administrador saca PDF
+    if (localStorage.getItem('julie_role') !== 'admin') { alert('🔒 El PDF y la copia a la clienta los saca solo la administración.'); return; }
     const pdfBtn = document.getElementById('pdfBtn');
     if (pdfBtn) {
         pdfBtn.disabled = true;

@@ -176,7 +176,7 @@ function applyRoleUI(role) {
     const changePassBtn = document.getElementById('changePassBtn');
 
     if (headerHistoryBtn) headerHistoryBtn.style.display = verTodo ? 'inline-flex' : 'none';
-    if (btnPdf) btnPdf.style.display = verTodo ? 'inline-flex' : 'none';
+    if (btnPdf) btnPdf.style.display = isOwnerOrAdmin ? 'inline-flex' : 'none'; // PDF solo administrador
     // La clave de la cuenta de la sede la cambia solo la administracion (la tablet no la puede cambiar).
     if (changePassBtn) changePassBtn.style.display = 'none';
 
@@ -517,6 +517,7 @@ function pintarResumenFirma(venceTxt) {
     const poner = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
     poner('consTitulo', cons.titulo); poner('consInfo', cons.informacion); poner('consExpect', cons.expectativas);
     poner('consGarantia', cons.garantia); poner('consDecl', cons.declaracion);
+    poner('poscGarantia', cons.garantia); // la política de garantía también se muestra junto a los poscuidados (11-dic, Director)
     box.innerHTML =
         fila('Clienta', document.querySelector('[name="nombre_completo"]')?.value) +
         fila('Sede', v('sedeInput')) +
@@ -763,14 +764,14 @@ async function renderHistory(filter = '') {
                     <button onclick="borrarFicha('${safeId(item.consecutivo)}')" class="btn-delete-mini${localStorage.getItem('julie_role') === 'admin' ? '' : ' hidden'}" title="Borrar ficha (solo administrador)" style="background:#fff0f0; border:1px solid #ffcccc; padding:8px 12px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff4d4d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </button>
-                    <button onclick="directPDF('${safeId(item.consecutivo)}')" class="btn-pdf-list${['admin', 'callcenter'].includes(localStorage.getItem('julie_role')) ? '' : ' hidden'}" style="background:var(--gold-gradient); color:white; border:none; padding:8px 12px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+                    <button onclick="directPDF('${safeId(item.consecutivo)}')" class="btn-pdf-list${localStorage.getItem('julie_role') === 'admin' ? '' : ' hidden'}" style="background:var(--gold-gradient); color:white; border:none; padding:8px 12px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>
                     </button>
                 </div>`;
             listEl.appendChild(card);
         });
         // 11-dic: estado de cada ficha de HOY (en servicio / terminada / con factura) para que el cierre no se olvide
-        listEl.querySelectorAll('.estado-servicio[data-hoy="1"]').forEach(async (sp) => {
+        listEl.querySelectorAll('.estado-servicio[data-activo="1"]').forEach(async (sp) => {
             try {
                 const ns = await fetchNotas(sp.dataset.folio);
                 const fin = ns.find((n) => /^SERVICIO TERMINADO/.test(n.texto || ''));
@@ -953,12 +954,28 @@ window.viewFicha = async (consecutivo) => {
 };
 
 // Solo genera el PDF si la ficha pedida se cargó de verdad (antes podía exportar el formulario de OTRA clienta si la consulta fallaba).
-window.directPDF = async (consecutivo) => {
+window.directPDF = async (consecutivo, opciones = {}) => {
+    if (localStorage.getItem('julie_role') !== 'admin') { alert('🔒 El PDF y la copia a la clienta los saca solo la administración.'); return; }
     try {
         const ok = await window.viewFicha(consecutivo);
         if (!ok || String(window.lastViewedFicha?.consecutivo) !== String(consecutivo)) { alert('No se pudo cargar esa ficha: no se generó el PDF.'); return; }
         // Esperar a que se carguen firmas y fotos
-        setTimeout(() => { if (String(window.lastViewedFicha?.consecutivo) === String(consecutivo)) generatePDF(); }, 2200);
+        setTimeout(async () => {
+            if (String(window.lastViewedFicha?.consecutivo) !== String(consecutivo)) return;
+            if (!opciones.copiaClienta) { generatePDF(); return; }
+            // Copia para la clienta (solo administración): PDF + texto con garantía y cuidados; se envía por WhatsApp
+            const f = window.lastViewedFicha;
+            const nombre = String(f.nombre_completo || '').split(' ')[0];
+            const g = garantiaDeFicha(f.procedimiento, null, new Date(f.created_at));
+            const rs = retoqueSugerido(f.procedimiento);
+            const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de tu servicio en Julie Alisados (folio #${f.consecutivo}, ${f.procedimiento || ''}).\n\nGarantía: ${g.corto}.${rs ? `\nTu próximo retoque: ${rs.texto} (el alisado dura de 4 a 6 meses según tu cabello y tus cuidados).` : ''}\nPara solicitarla, escríbenos a este WhatsApp dentro de ese plazo con un video de tu cabello recién lavado y secado con secador, sin plancha, y cuéntanos qué productos usaste.\n\nCuidados: champú y productos sin sal y de pH balanceado; lava tu cabello como mínimo cada 2 días (lo ideal es a diario) y sécalo con secador después de cada lavado; no duermas con el cabello mojado; evita piscina, mar, aguas termales, agua muy caliente y cloro.\n\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
+            const compartido = await generatePDF({ texto });
+            if (compartido === 'cancelado') { alert('Cancelaste "Compartir". La copia todavía NO se envió a la clienta.'); return; }
+            if (compartido !== true) {
+                const tel = telefonoParaWhatsApp(f.telefono, f.sede);
+                window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto + '\n\n(Te adjuntamos el PDF.)')}`, '_blank');
+            }
+        }, 2200);
     } catch (e) { console.error(e); }
 };
 
@@ -1168,7 +1185,14 @@ window.openFichaDetail = async (consecutivo) => {
         `;
 
         body.innerHTML = html;
-        document.getElementById('btnPdfDetail').onclick = () => window.directPDF(consecutivo);
+        // 11-dic (Director: "sin filtraciones"): PDF y copia por WhatsApp SOLO para el administrador, desde su panel
+        const esAdminPanel = localStorage.getItem('julie_role') === 'admin';
+        const bPdf = document.getElementById('btnPdfDetail'), bCopia = document.getElementById('btnCopiaDetail');
+        bPdf?.classList.toggle('hidden', !esAdminPanel); bCopia?.classList.toggle('hidden', !esAdminPanel);
+        if (esAdminPanel) {
+            bPdf.onclick = () => window.directPDF(consecutivo);
+            bCopia.onclick = () => window.directPDF(consecutivo, { copiaClienta: true });
+        }
         // Fotos y video con enlace firmado temporal
         urlsDeFicha(data).then((m) => {
             const box = document.getElementById('detalleMedia'); if (!box) return;
@@ -1218,18 +1242,7 @@ async function pintarNotas(ficha) {
     const esCC = localStorage.getItem('julie_role') === 'callcenter'; // el call center ve el cierre, pero no lo hace ni pone facturas
     const bloqueFin = fin
         ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.${cobrado != null ? `<br>💵 Cobrado ${esc(dinero(cobrado))}${acordado ? ` (acordado ${esc(dinero(acordado))})` : ''}${acordado && cobrado !== acordado ? ' <strong style="color:#c0392b;">⚠ distinto de lo acordado</strong>' : ''}${cobrado === 0 ? ` · motivo: ${esc((/sin cobro: ([^·]+)/.exec(fin?.texto || '') || [, '—'])[1].trim())}` : ''}` : ''}<br>${facturaNo ? `🧾 Factura Siigo <strong>${esc(facturaNo)}</strong>` : (cobrado === 0 ? '🧾 Sin cobro: no requiere factura' : '<strong style="color:#c0392b;">🧾 Falta el N.º de factura de Siigo</strong>')}${facturaNo || cobrado === 0 || esCC ? '' : formFactura}</div>`
-        : esCC ? '' : `<div style="padding:12px; border-radius:12px; background:#f3faf4; border:1px solid #cfe8d3; margin-bottom:10px; display:grid; gap:8px;">
-            <strong style="color:#1b5e20;">CERRAR EL SERVICIO</strong>
-            <label style="font-size:0.78rem; font-weight:bold;">VALOR COBRADO FINAL (COP)${acordado ? ` · acordado ${esc(dinero(acordado))}` : ''}</label>
-            <input type="text" id="cierreCobrado" inputmode="numeric" placeholder="Ej.: 250.000" value="${acordado ? esc(Number(acordado).toLocaleString('es-CO')) : ''}" oninput="formatearPesos(this)" style="${inputSt}">
-            <label style="font-size:0.78rem; font-weight:bold;">SI HOY NO SE COBRÓ NADA (valor $0), ¿POR QUÉ?</label>
-            <select id="cierreMotivo0" style="${inputSt}"><option value="">Sí se cobró (deja el motivo vacío)</option><option>Garantía sin cargo</option><option>Cortesía autorizada por el Director</option><option>El abono ya cubrió todo el valor</option></select>
-            <label style="font-size:0.78rem; font-weight:bold;">MEDIO DE PAGO</label>
-            <select id="cierrePago" style="${inputSt}"><option value="">Selecciona…</option><option>Efectivo</option><option>Transferencia (Nequi, Daviplata, Bre-B)</option><option>Tarjeta</option><option>Addi</option><option>Pago mixto</option></select>
-            <label style="font-size:0.78rem; font-weight:bold;">N.º DE FACTURA DE SIIGO (si ya la tienes; si no, se agrega después)</label>
-            <input type="text" id="cierreFactura" placeholder="Ej.: FV-2-5750" autocapitalize="characters" style="${inputSt}">
-            <button type="button" id="btnFinServicio" style="width:100%; background:#1b5e20; color:#fff; border:none; padding:14px; border-radius:10px; font-weight:bold; cursor:pointer;">⏱ TERMINÉ EL SERVICIO</button>
-        </div>`;
+        : ''; // 11-dic (Director): el cierre del servicio por la estilista NO sirve en la práctica; el cruce con la factura lo hace la IA cada noche
     box.innerHTML = `
         <div style="padding:12px; border-radius:12px; border:1px solid var(--border-gold); background:#fffafd;">
             ${bloqueFin}
@@ -1561,6 +1574,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
                 datos_personales_y_salud: marcado('datosCheckbox'),
                 acuerdo_firma_electronica: marcado('acuerdoFirmaCheckbox'),
                 cuidados_entregados: marcado('cuidadosCheckbox'),
+                leyo_garantia_y_poscuidados: marcado('poscuidadosCheckbox'),
                 garantia_vence_iso: garantiaActual().venceIso,
                 garantia_texto: garantiaActual().texto,
                 marketing_whatsapp_correo: marcado('marketingCheckbox') && !isMinor,

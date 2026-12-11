@@ -6,7 +6,7 @@
  */
 import { SERVICIOS_ALISADO } from './garantia.js';
 
-export const VERSION_CONSENTIMIENTO = '2026-12-11-v6-por-servicio-pendiente-abogado';
+export const VERSION_CONSENTIMIENTO = '2026-12-11-v7-alisado-texto-original-pendiente-abogado';
 
 export const GRUPOS = {
     alisado: SERVICIOS_ALISADO,
@@ -41,7 +41,7 @@ export function agrupar(procedimiento) {
 }
 
 const INFO = {
-    alisado: () => 'El alisado capilar consiste en la aplicación de productos diseñados para modificar la estructura del cabello y lograr un efecto liso de manera temporal o semipermanente. El resultado depende de factores individuales como el tipo de cabello, el historial de tratamientos químicos previos y los cuidados posteriores. Los productos utilizados cuentan con Registro Sanitario INVIMA vigente y están aprobados para su uso en Colombia. El procedimiento incluye lavado con productos capilares específicos, aplicación de mascarillas, aplicación del producto alisador, secado con secador profesional y uso de plancha profesional. Requiere poscuidado con productos específicos, según las indicaciones de Julie Alisados.',
+    alisado: () => 'El alisado capilar consiste en la aplicación de productos químicos diseñados para modificar la estructura del cabello y lograr un efecto liso de manera temporal o semipermanente. El resultado del alisado depende de factores individuales como el tipo de cabello, historial de tratamientos químicos previos y cuidados posteriores al procedimiento. Los productos utilizados en el procedimiento cuentan con registro INVIMA y están aprobados para su uso en Colombia, garantizando su seguridad y cumplimiento con las normativas vigentes. Como todo procedimiento de belleza, el alisado capilar requiere de pos cuidados para que los resultados duren en el tiempo. Se recomienda el uso de productos específicos para el pos cuidado, según las indicaciones de Julie Alisados. El procedimiento de alisado capilar incluye lavado con productos capilares específicos, aplicación de mascarillas capilares, aplicación del producto alisador, secado con secador profesional y uso de plancha profesional.',
     disciplinante: (s) => `La terapia disciplinante (${unir(s)}) aplica aminoácidos, lípidos y otros activos en la fibra capilar para disciplinar el cabello, disminuir el frizz y facilitar el peinado. No es un alisado: puede soltar la onda de forma parcial (en la Reposición de Aminoácidos, hasta un 60 %, según lo publicado) y no busca dejar el cabello liso.`,
     hidratante: (s) => `La terapia de hidratación (${unir(s)}) aplica productos hidratantes y de tratamiento, distintos según el servicio, para devolver humedad, suavidad y brillo al cabello y a la fibra capilar. No modifica la forma del cabello.`,
     nutritiva: (s) => `La terapia de nutrición (${unir(s)}) aplica activos nutritivos (como vitaminas, biotina o queratina, según el servicio) para fortalecer el cabello, rellenar fisuras y sellar puntas. No modifica la forma del cabello.`,
@@ -50,7 +50,7 @@ const INFO = {
 };
 
 const EXPECT = {
-    alisado: 'El resultado final del alisado dependerá de las condiciones específicas de mi cabello, incluyendo el historial de tratamientos previos y los cuidados posteriores. Se acuerda un objetivo de porcentaje de liso acorde con la evaluación realizada previamente y registrada en la ficha técnica que firmo. Es fundamental seguir las recomendaciones de poscuidado para que el alisado dure.',
+    alisado: 'El resultado final del alisado dependerá de las condiciones específicas del cabello del cliente, incluyendo historial de tratamientos previos y cuidados posteriores. Se acuerda un objetivo de porcentaje de liso acorde con la evaluación realizada previamente y registrada en la ficha técnica firmada por el cliente. Es fundamental seguir las recomendaciones de pos cuidado para maximizar la durabilidad del alisado y que los resultados se mantengan en el tiempo.',
     terapia: 'Las terapias capilares mejoran la hidratación, la suavidad, el brillo y la manejabilidad según el servicio, pero no alisan ni son permanentes; el resultado depende del estado de mi cabello, de mi historial de tratamientos y de mis cuidados posteriores, y algunos casos requieren más de una sesión. Es fundamental seguir las recomendaciones de poscuidado.',
     otros: 'El resultado depende del estado de mi cabello y de seguir las recomendaciones que me dé la profesional.',
 };
@@ -58,8 +58,9 @@ const EXPECT = {
 /** Texto del punto 6 (garantia) segun lo elegido. Solo lo publicado en la politica de garantia. */
 function garantiaTexto(g) {
     const partes = [];
+    const soloAli = !!g.alisado && !(g.disciplinante || g.hidratante || g.nutritiva || g.restauradora || g.otros);
     if (g.alisado) {
-        partes.push('Alisados progresivos (Ley 1480 de 2011): la garantía dura veinte (20) días calendario contados desde la fecha del procedimiento y cubre defectos del procedimiento o de los productos usados, en los locales de Julie Alisados. Para reclamar debo escribir al WhatsApp 304 358 8180 dentro de ese plazo, enviar un video de mi cabello recién lavado y secado con secador (sin plancha), siguiendo las recomendaciones de cuidado y con los productos recomendados, e indicar qué productos usé. Si el video lo amerita, me citarán en la sede para un lavado de verificación. Si se confirma una falla del procedimiento, se corrige sin costo, nunca antes de ocho (8) días calendario del servicio original y dentro de la vigencia de la garantía. Si el problema se debe a no seguir los cuidados recomendados, el lavado y secado por profesional en la sede cuesta $20.000 COP y la garantía se cierra. La garantía no aplica por: productos con sal o químicos agresivos; piscinas, agua salada, aguas termales, agua caliente excesiva o cloro; procedimientos químicos o con herramientas de calor hechos en otro establecimiento después del servicio; tintes o decoloraciones; estilos o cambios previamente aprobados por mí; ni marcas por memoria capilar (cascos, bandas apretadas, dormir con el cabello húmedo), que son temporales y desaparecen con un buen lavado y secado.');
+        partes.push((soloAli ? '' : 'Alisados progresivos: ') + 'La garantía dura veinte (20) días calendario contados desde la fecha del procedimiento y cubre defectos del procedimiento o de los productos usados, en los locales de Julie Alisados. Para reclamar debo escribir al WhatsApp 304 358 8180 dentro de ese plazo, enviar un video de mi cabello recién lavado y secado con secador (sin plancha), siguiendo las recomendaciones de cuidado y con los productos recomendados, e indicar qué productos usé. Si el video lo amerita, me citarán en la sede para un lavado de verificación. Si se confirma una falla del procedimiento, se corrige sin costo, nunca antes de ocho (8) días calendario del servicio original y dentro de la vigencia de la garantía. Si el problema se debe a no seguir los cuidados recomendados, el lavado y secado por profesional en la sede cuesta $20.000 COP y la garantía se cierra. La garantía no aplica por: productos con sal o químicos agresivos; piscinas, agua salada, aguas termales, agua caliente excesiva o cloro; procedimientos químicos o con herramientas de calor hechos en otro establecimiento después del alisado; tintes o decoloraciones; estilos o cambios previamente aprobados por mí; ni marcas por memoria capilar (cascos, bandas apretadas, dormir con el cabello húmedo), que son temporales y desaparecen con un buen lavado y secado.');
     }
     const t7 = [].concat(g.disciplinante || [], g.hidratante || [], g.nutritiva || []);
     if (t7.length) {
@@ -96,7 +97,7 @@ export function consentimientoPara(procedimiento) {
         + (hayTerapia ? ' Las terapias no son un alisado; según el servicio, incluyen lavado, aplicación del tratamiento, secado y, cuando la profesional lo indique, plancha.' : '');
     const expect = [hayAlisado ? EXPECT.alisado : null, claves.some((k) => ['disciplinante', 'hidratante', 'nutritiva', 'restauradora'].includes(k)) ? EXPECT.terapia : null, claves.includes('otros') ? EXPECT.otros : null].filter(Boolean).join(' ');
     const que = nombres.length ? unir(nombres) : 'el servicio capilar';
-    const declaracion = `Declaro de manera libre, voluntaria y consciente que he sido debidamente informado(a) por el personal de Julie Alisados sobre ${soloAlisado ? 'el procedimiento de alisado capilar' : 'el/los servicio(s) que se me va(n) a realizar (' + que + ')'}${soloAlisado && nombres.length ? ' (' + que + ')' : ''}, incluyendo los cuidados posteriores y las condiciones de la garantía.`;
+    const declaracion = `Declaro de manera libre, voluntaria y consciente que he sido debidamente informado(a) por el personal de Julie Alisados sobre ${soloAlisado ? 'el procedimiento de alisado capilar que se me va a realizar' : 'el/los servicio(s) que se me va(n) a realizar (' + que + ')'}, incluyendo los cuidados posteriores y las condiciones de la garantía.`;
     const garantia = garantiaTexto(g);
     const etiquetas = claves.map((k) => ETIQUETA[k]);
 
