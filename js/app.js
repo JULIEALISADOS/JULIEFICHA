@@ -725,7 +725,7 @@ async function renderHistory(filter = '') {
                 const fin = ns.find((n) => /^SERVICIO TERMINADO/.test(n.texto || ''));
                 const fac = ns.some((n) => /^FACTURA SIIGO/.test(n.texto || '') || /factura [A-Za-z]{1,4}-\d/i.test(n.texto || ''));
                 if (!fin) { sp.textContent = '⏳ En servicio'; sp.style.cssText += 'background:#fff3cd; color:#856404;'; }
-                else if (!fac) { sp.textContent = '🧾 Falta factura'; sp.style.cssText += 'background:#fde2e2; color:#c0392b; font-weight:bold;'; }
+                else if (!fac && !/cobrado \$0\b/.test(fin.texto || '')) { sp.textContent = '🧾 Falta factura'; sp.style.cssText += 'background:#fde2e2; color:#c0392b; font-weight:bold;'; }
                 else { sp.textContent = '✅ Cerrada'; sp.style.cssText += 'background:#e3f4e6; color:#1b5e20;'; }
             } catch (e) { /* sin permiso o sin red: no se muestra estado */ }
         });
@@ -1165,11 +1165,13 @@ async function pintarNotas(ficha) {
     const inputSt = 'width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:1rem; box-sizing:border-box;';
     const formFactura = `<div style="display:grid; gap:6px; margin-top:8px;"><label style="font-size:0.78rem; font-weight:bold;">N.º DE FACTURA DE SIIGO (la pone quien factura)</label><input type="text" id="cierreFacturaSolo" placeholder="Ej.: FV-2-5750" autocapitalize="characters" style="${inputSt}"><button type="button" id="btnGuardarFactura" style="background:#37474f; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:bold; cursor:pointer;">GUARDAR N.º DE FACTURA</button></div>`;
     const bloqueFin = fin
-        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.${cobrado != null ? `<br>💵 Cobrado ${esc(dinero(cobrado))}${acordado ? ` (acordado ${esc(dinero(acordado))})` : ''}${acordado && cobrado !== acordado ? ' <strong style="color:#c0392b;">⚠ distinto de lo acordado</strong>' : ''}` : ''}<br>${facturaNo ? `🧾 Factura Siigo <strong>${esc(facturaNo)}</strong>` : '<strong style="color:#c0392b;">🧾 Falta el N.º de factura de Siigo</strong>'}${facturaNo ? '' : formFactura}</div>`
+        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.${cobrado != null ? `<br>💵 Cobrado ${esc(dinero(cobrado))}${acordado ? ` (acordado ${esc(dinero(acordado))})` : ''}${acordado && cobrado !== acordado ? ' <strong style="color:#c0392b;">⚠ distinto de lo acordado</strong>' : ''}${cobrado === 0 ? ` · motivo: ${esc((/sin cobro: ([^·]+)/.exec(fin?.texto || '') || [, '—'])[1].trim())}` : ''}` : ''}<br>${facturaNo ? `🧾 Factura Siigo <strong>${esc(facturaNo)}</strong>` : (cobrado === 0 ? '🧾 Sin cobro: no requiere factura' : '<strong style="color:#c0392b;">🧾 Falta el N.º de factura de Siigo</strong>')}${facturaNo || cobrado === 0 ? '' : formFactura}</div>`
         : `<div style="padding:12px; border-radius:12px; background:#f3faf4; border:1px solid #cfe8d3; margin-bottom:10px; display:grid; gap:8px;">
             <strong style="color:#1b5e20;">CERRAR EL SERVICIO</strong>
             <label style="font-size:0.78rem; font-weight:bold;">VALOR COBRADO FINAL (COP)${acordado ? ` · acordado ${esc(dinero(acordado))}` : ''}</label>
             <input type="text" id="cierreCobrado" inputmode="numeric" placeholder="Ej.: 250.000" value="${acordado ? esc(Number(acordado).toLocaleString('es-CO')) : ''}" oninput="formatearPesos(this)" style="${inputSt}">
+            <label style="font-size:0.78rem; font-weight:bold;">SI HOY NO SE COBRÓ NADA (valor $0), ¿POR QUÉ?</label>
+            <select id="cierreMotivo0" style="${inputSt}"><option value="">Sí se cobró (deja el motivo vacío)</option><option>Garantía sin cargo</option><option>Cortesía autorizada por el Director</option><option>El abono ya cubrió todo el valor</option></select>
             <label style="font-size:0.78rem; font-weight:bold;">MEDIO DE PAGO</label>
             <select id="cierrePago" style="${inputSt}"><option value="">Selecciona…</option><option>Efectivo</option><option>Transferencia (Nequi, Daviplata, Bre-B)</option><option>Tarjeta</option><option>Addi</option><option>Pago mixto</option></select>
             <label style="font-size:0.78rem; font-weight:bold;">N.º DE FACTURA DE SIIGO (si ya la tienes; si no, se agrega después)</label>
@@ -1194,14 +1196,19 @@ async function pintarNotas(ficha) {
         const cob = Number(soloDigitos(document.getElementById('cierreCobrado')?.value));
         const pago = document.getElementById('cierrePago')?.value || '';
         const fac = (document.getElementById('cierreFactura')?.value || '').trim().toUpperCase();
-        if (!cob) { alert('⚠️ Escribe el valor cobrado final.'); return; }
-        if (!pago) { alert('⚠️ Elige el medio de pago.'); return; }
+        // 11-dic (auditoría de GPT): un cierre sin cobro es legítimo (garantía, cortesía, abono que cubrió todo) si dice por qué
+        const motivo0 = document.getElementById('cierreMotivo0')?.value || '';
+        const valorVacio = !String(document.getElementById('cierreCobrado')?.value || '').trim();
+        if (valorVacio) { alert('⚠️ Escribe el valor cobrado final (si no se cobró nada, escribe 0 y elige el motivo).'); return; }
+        if (!cob && !motivo0) { alert('⚠️ El valor cobrado es $0: elige por qué (garantía, cortesía autorizada o abono que cubrió todo).'); return; }
+        if (cob && motivo0) { alert('⚠️ Elegiste un motivo de "no se cobró", pero el valor cobrado no es $0. Revisa.'); return; }
+        if (!pago && cob) { alert('⚠️ Elige el medio de pago.'); return; }
         if (fac && !/^[A-Z]{1,4}-\d{1,2}-\d{1,8}$/.test(fac)) { alert('⚠️ El N.º de factura se escribe como en Siigo, por ejemplo FV-2-5750 (o déjalo vacío para agregarlo después).'); return; }
-        if (acordado && cob !== acordado && !confirm(`El valor cobrado (${dinero(cob)}) es distinto del acordado (${dinero(acordado)}). ¿Es correcto?`)) return;
+        if (acordado && cob !== acordado && cob > 0 && !confirm(`El valor cobrado (${dinero(cob)}) es distinto del acordado (${dinero(acordado)}). ¿Es correcto?`)) return;
         if (!confirm('¿Marcar que el servicio terminó ahora? Queda la hora y no se puede cambiar.')) return;
         btnFin.disabled = true; btnFin.textContent = '⌛ GUARDANDO…';
         try {
-            await agregarNota(ficha.consecutivo, `${MARCA_FIN} · duración ${duracion(inicioIso, new Date())} desde el diagnóstico · cobrado ${dinero(cob)} · pago ${pago}${fac ? ' · factura ' + fac : ''}`, null, ficha.id_cliente, localStorage.getItem('julie_user_name') || '');
+            await agregarNota(ficha.consecutivo, `${MARCA_FIN} · duración ${duracion(inicioIso, new Date())} desde el diagnóstico · cobrado ${dinero(cob)}${cob ? ` · pago ${pago}` : ` · sin cobro: ${motivo0}`}${fac ? ' · factura ' + fac : ''}`, null, ficha.id_cliente, localStorage.getItem('julie_user_name') || '');
             await pintarNotas(ficha);
         } catch (e) {
             console.error(e);
@@ -1587,6 +1594,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
                 const texto = `Hola ${nombre}, te enviamos la copia de tu ficha y consentimiento de hoy en Julie Alisados (folio #${cleanData.consecutivo}, ${cleanData.procedimiento || ''}).\n\nGarantía: ${g.corto}.${retoqueSugerido(cleanData.procedimiento) ? `\nTu próximo retoque: ${retoqueSugerido(cleanData.procedimiento).texto} (el alisado dura de 4 a 6 meses según tu cabello y tus cuidados).` : ''}\nPara solicitarla, escríbenos a este WhatsApp dentro de ese plazo con un video de tu cabello recién lavado y secado con secador, sin plancha, y cuéntanos qué productos usaste.\n\nCuidados: champú y productos sin sal y de pH balanceado; lava tu cabello como mínimo cada 2 días (lo ideal es a diario) y sécalo con secador después de cada lavado; no duermas con el cabello mojado; evita piscina, mar, aguas termales, agua muy caliente y cloro.\n\nPolítica de garantía: https://juliealisados.com/politica-garantia.html`;
                 const compartido = await generatePDF({ texto });
                 // Sin "Compartir" (PC): el PDF se descarga y se abre el chat con el texto para adjuntarlo
+                if (compartido === 'cancelado') { alert('Cancelaste "Compartir". La copia todavía NO se envió a la clienta: toca "ENVIAR COPIA A LA CLIENTA" otra vez.'); return; }
                 if (compartido !== true) {
                     const tel = telefonoParaWhatsApp(cleanData.telefono, cleanData.sede);
                     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texto + '\n\n(Te adjuntamos el PDF.)')}`, '_blank');

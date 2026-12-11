@@ -485,7 +485,8 @@ export async function generatePDF(opciones = {}) {
                 const datos = { files: [archivo], title: nombreArchivo };
                 if (opciones.texto) datos.text = opciones.texto;
                 try { await navigator.share(datos); return true; }
-                catch (e) { if (e && e.name === 'AbortError') return; }
+                // 11-dic (auditoría de GPT): cancelar "Compartir" ya no se confunde con "no se pudo compartir"
+                catch (e) { if (e && e.name === 'AbortError') return 'cancelado'; }
             }
             const u = URL.createObjectURL(blob);
             if (!window.open(u, '_blank')) location.href = u;

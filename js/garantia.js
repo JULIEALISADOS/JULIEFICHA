@@ -43,8 +43,8 @@ export function solicitudEnPlazo(fechaServicio, fechaSolicitud = new Date(), dia
 }
 
 /** Valida la fecha propuesta para reaplicar. Devuelve { ok, motivo }. */
-export function validarReaplicacion(fechaServicio, fechaReaplicacion) {
-    const v = vigencia(fechaServicio);
+export function validarReaplicacion(fechaServicio, fechaReaplicacion, diasPlazo = P.diasVigencia) {
+    const v = vigencia(fechaServicio, new Date(), diasPlazo);
     const f = soloFecha(fechaReaplicacion);
     if (isNaN(f)) return { ok: false, motivo: 'Fecha no válida' };
     if (f < soloFecha(v.reaplicacionDesde)) return { ok: false, motivo: `No puede ser antes de ${P.diasMinimosReaplicacion} días del servicio original` };
@@ -116,8 +116,8 @@ export function garantiaDeFicha(procedimiento, origen = null, hoy = new Date()) 
 }
 
 /** Evalua la lista de verificacion de la solicitud y sugiere el siguiente estado; la decision final es de la administradora. */
-export function evaluarSolicitud({ fechaServicio, fechaSolicitud, videoRecibido, exclusiones = [], lavadoResultado = null }) {
-    if (!solicitudEnPlazo(fechaServicio, fechaSolicitud)) return { estado: 'rechazada_fuera_de_plazo', cobro: 0 };
+export function evaluarSolicitud({ fechaServicio, fechaSolicitud, videoRecibido, exclusiones = [], lavadoResultado = null, diasPlazo = P.diasVigencia }) {
+    if (!solicitudEnPlazo(fechaServicio, fechaSolicitud, diasPlazo)) return { estado: 'rechazada_fuera_de_plazo', cobro: 0 };
     if (exclusiones.length) return { estado: 'cerrada_no_procede_exclusion', cobro: 0 };
     if (!videoRecibido) return { estado: 'solicitada', cobro: 0 };
     if (lavadoResultado === 'falla_procedimiento') return { estado: 'procede_reaplicacion', cobro: 0 };

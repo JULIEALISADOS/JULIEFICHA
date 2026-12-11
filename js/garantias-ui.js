@@ -143,9 +143,12 @@ window.garantiaGuardar = async (id) => {
     const base = cache.garantias.find((x) => x.id === id); if (!base) return;
     const g = leerPanel(base);
     const msg = $('gDetMsg');
-    const ev = evaluarSolicitud({ fechaServicio: new Date(g.fecha_servicio), fechaSolicitud: new Date(g.fecha_solicitud + 'T12:00:00'), videoRecibido: g.video_recibido, exclusiones: g.exclusiones, lavadoResultado: g.lavado_resultado });
+    // 11-dic (auditoría de GPT): revisar y programar usaban el plazo general aunque crear sí miraba el servicio
+    const fOrig = cache.fichas.find((x) => String(x.consecutivo) === String(g.folio));
+    const dPlazo = (fOrig && diasGarantiaDe(fOrig.procedimiento)) || P.diasVigencia;
+    const ev = evaluarSolicitud({ fechaServicio: new Date(g.fecha_servicio), fechaSolicitud: new Date(g.fecha_solicitud + 'T12:00:00'), videoRecibido: g.video_recibido, exclusiones: g.exclusiones, lavadoResultado: g.lavado_resultado, diasPlazo: dPlazo });
     if (ev.estado === 'procede_reaplicacion') {
-        const val = g.reaplicacion_fecha ? validarReaplicacion(new Date(g.fecha_servicio), new Date(g.reaplicacion_fecha + 'T12:00:00')) : { ok: false, motivo: 'Programa la fecha de reaplicación' };
+        const val = g.reaplicacion_fecha ? validarReaplicacion(new Date(g.fecha_servicio), new Date(g.reaplicacion_fecha + 'T12:00:00'), dPlazo) : { ok: false, motivo: 'Programa la fecha de reaplicación' };
         if (!val.ok) { if (msg) { msg.style.color = 'var(--error)'; msg.textContent = '⚠ ' + val.motivo; } return; }
     }
     g.estado = ev.estado; g.cobro_cop = ev.cobro;
