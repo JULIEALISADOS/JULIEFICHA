@@ -193,12 +193,13 @@ function applyRoleUI(role) {
     const cardHistory = document.getElementById('cardHistory');
     const cardStylists = document.getElementById('cardStylists');
     const cardControl = document.getElementById('cardControl');
-    if (cardControl) cardControl.style.display = 'none'; // 19-nov: oculto en la beta (la copia a Drive no existe aun)
+    // 11-dic (orden del Director): Control, Historia clínica y Garantías vuelven, SOLO para el administrador (la tableta no las ve;
+    // además la base solo entrega esos datos a es_admin). Estaban ocultas desde el 19-nov ("beta simple").
+    if (cardControl) cardControl.style.display = isOwnerOrAdmin ? 'flex' : 'none';
     const cardClinica = document.getElementById('cardClinica');
-    // Beta simple (19-nov): Historia clinica y Garantias ocultas (el historial ya muestra lo esencial). Para volver: cambiar 'none' por la condicion.
-    if (cardClinica) cardClinica.style.display = 'none';
+    if (cardClinica) cardClinica.style.display = isOwnerOrAdmin ? 'flex' : 'none';
     const cardGarantias = document.getElementById('cardGarantias');
-    if (cardGarantias) cardGarantias.style.display = 'none';
+    if (cardGarantias) cardGarantias.style.display = isOwnerOrAdmin ? 'flex' : 'none';
     const cardNewFicha = document.getElementById('cardNewFicha');
 
     // 24-nov: la tablet tambien ve "Fichas de hoy" (solo las de HOY de su sede, solo lectura + notas adicionales)
