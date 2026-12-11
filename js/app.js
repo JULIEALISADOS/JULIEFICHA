@@ -300,7 +300,7 @@ window.logout = logout;
         loginSection.classList.add('hidden');
         appMain.classList.remove('hidden');
         applyRoleUI('admin');
-    } else if (savedSession === 'true' && (await haySesion()) && loginSection && appMain) {
+    } else if (!window.__recuperandoClave && savedSession === 'true' && (await haySesion()) && !window.__recuperandoClave && loginSection && appMain) {
         loginSection.classList.add('hidden');
         appMain.classList.remove('hidden');
         // El rol guardado es solo una pista de interfaz y puede ser falsificado desde el inspector:
@@ -318,6 +318,8 @@ window.logout = logout;
         loginSection.classList.remove('hidden');
         if (appMain) appMain.classList.add('hidden');
     }
+    // 11-dic: si se llegó con el enlace de "cambiar contraseña", esa pantalla manda sobre la sesión guardada.
+    if (window.__recuperandoClave) window.abrirClaveNueva?.();
 
 // ======================== NAVIGATION ========================
 function updateStep(direction) {
@@ -400,6 +402,17 @@ document.getElementById('step5')?.addEventListener('click', () => setTimeout(pin
 
 window.verHistoriaClinica = (doc) => { abrirClinicaDe(doc); switchTab('clinica'); };
 
+// 11-dic-2026: valor acordado, recargo y abono (la clienta los ve antes de firmar y quedan en la prueba del consentimiento)
+const soloDigitos = (s) => String(s || '').replace(/\D/g, '');
+const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
+window.formatearPesos = (el) => { const d = soloDigitos(el.value); el.value = d ? Number(d).toLocaleString('es-CO') : ''; };
+function planAcordado() {
+    const valor = Number(soloDigitos(document.getElementById('valorAcordadoInput')?.value));
+    const abono = Number(soloDigitos(document.getElementById('abonoInput')?.value));
+    return { valor, abono, saldo: Math.max(valor - abono, 0), recargo: document.getElementById('recargoInput')?.value || '' };
+}
+window.planAcordado = planAcordado;
+
 // Resumen que la clienta lee antes de firmar al final (lo acordado con la estilista)
 function pintarResumenFirma(venceTxt) {
     const box = document.getElementById('resumenFirma');
@@ -411,6 +424,15 @@ function pintarResumenFirma(venceTxt) {
     const alertas = [];
     if (v('alergiasInput') === 'Si') alertas.push('Alergias a productos' +(document.querySelector('[name="alergias_descripcion"]')?.value ? ': ' + document.querySelector('[name="alergias_descripcion"]').value : ''));
     const fila = (k, val) => `<div class="rf-fila"><span>${k}</span><strong>${esc(val || '—')}</strong></div>`;
+    const plan = planAcordado();
+    // 11-dic: el punto 8 del consentimiento dice lo que la clienta declaró (antes decía "sin alergias" aunque las tuviera)
+    const txt8 = document.getElementById('consentAlergiasTxt');
+    if (txt8) {
+        const det = (document.querySelector('[name="alergias_descripcion"]')?.value || '').trim();
+        txt8.textContent = v('alergiasInput') === 'Si'
+            ? `Declaré que tengo alergias a productos capilares o cosméticos${det ? ' (' + det + ')' : ''}; mi estilista lo registró y lo tuvo en cuenta. Declaro que no tengo dermatitis severa, caída de cabello patológica ni tratamientos recientes distintos a los que informé, y que avisaré de inmediato cualquier ardor, picazón o reacción durante o después del procedimiento.`
+            : 'Declaro que no tengo antecedentes de alergias a productos capilares, dermatitis severa, caída de cabello patológica o tratamientos recientes que puedan afectar los resultados.';
+    }
     box.innerHTML =
         fila('Clienta', document.querySelector('[name="nombre_completo"]')?.value) +
         fila('Sede', v('sedeInput')) +
@@ -418,6 +440,8 @@ function pintarResumenFirma(venceTxt) {
         fila('Procedimiento', v('procedimientoInput').split(',').map(s => s.trim()).filter(Boolean).join(' · ')) +
         fila('Objetivo de liso acordado', v('porcentajeInput')) +
         fila('Garantía', venceTxt) +
+        fila('Valor total del servicio', plan.valor ? pesos(plan.valor) + (plan.recargo === 'Si' ? ' (incluye recargo por cabello largo o abundante)' : '') : '') +
+        (plan.abono ? fila('Abono recibido', pesos(plan.abono)) + fila('Saldo por pagar', pesos(plan.saldo)) : '') +
         (alertas.length ? `<div class="rf-alerta">Declaraste: ${esc(alertas.join(' · '))}. Tu estilista lo tuvo en cuenta.</div>` : '');
 }
 
@@ -431,6 +455,9 @@ document.getElementById('authCheckbox')?.addEventListener('change', sincronizarA
 
 window.confirmarEntregaTablet = () => {
     document.getElementById('handoffModal')?.classList.add('hidden');
+    // 11-dic: la estilista recibe la tablet = empieza el diagnóstico (horas de silla reales)
+    const hi = document.getElementById('horaInicioInput');
+    if (hi && !hi.value && currentStep === 1) hi.value = new Date().toISOString();
     window.__entregaOk = true;
     updateStep('next');
     window.__entregaOk = false;
@@ -1010,7 +1037,8 @@ window.openFichaDetail = async (consecutivo) => {
                     <p><strong>Patrón:</strong> ${esc(data.tipo_cabello)}</p>
                     <p><strong>Procedimiento:</strong> ${esc(data.procedimiento)}</p>
                     <p><strong>Técnica:</strong> ${esc(data.tecnica_utilizada)}</p>
-                    <p><strong>Garantía:</strong> ${esc(data.porcentaje_liso)}</p>
+                    <p><strong>Objetivo de liso:</strong> ${esc(data.porcentaje_liso)}</p>
+                    ${(() => { try { const ev = typeof data.consent_evidencia === 'string' ? JSON.parse(data.consent_evidencia) : data.consent_evidencia; const pa = ev?.plan_acordado; return pa?.valor_cop ? `<p><strong>Valor acordado:</strong> $${Number(pa.valor_cop).toLocaleString('es-CO')}${pa.incluye_recargo_largo_abundante ? ' (incluye recargo)' : ''}${pa.abono_cop ? ` · abono $${Number(pa.abono_cop).toLocaleString('es-CO')} · saldo $${Number(pa.saldo_cop).toLocaleString('es-CO')}` : ''}</p>` : ''; } catch (e) { return ''; } })()}
                 </div>
 
                 <div style="padding: 10px; background: #fafafa; border-radius: 10px;">
@@ -1054,8 +1082,19 @@ async function pintarNotas(ficha) {
             ${n.texto ? `<p style="margin:0; font-size:0.85rem; white-space:pre-wrap;">${esc(n.texto)}</p>` : ''}
             ${n.foto ? `<img src="${safeUrl(n.foto)}" crossorigin="anonymous" style="width:100%; border-radius:8px; margin-top:6px; cursor:zoom-in;" onclick="window.open(this.src,'_blank')">` : ''}
         </div>`).join('') : '<p style="color:#888; font-size:0.85rem;">Sin notas adicionales.</p>';
+    // 11-dic-2026: hora de fin del servicio = una nota "SERVICIO TERMINADO" (la ficha guardada no se toca)
+    const MARCA_FIN = 'SERVICIO TERMINADO';
+    const fin = notas.find((n) => (n.texto || '').startsWith(MARCA_FIN));
+    let inicioIso = null;
+    try { const ev = typeof ficha.consent_evidencia === 'string' ? JSON.parse(ficha.consent_evidencia) : ficha.consent_evidencia; inicioIso = ev?.tiempos?.inicio_diagnostico_iso || null; } catch (e) { inicioIso = null; }
+    inicioIso = inicioIso || ficha.created_at;
+    const duracion = (a, b) => { const m = Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)); return `${Math.floor(m / 60)} h ${m % 60} min`; };
+    const bloqueFin = fin
+        ? `<div style="padding:10px; border-radius:10px; background:#eef8f0; font-size:0.85rem; margin-bottom:10px;">⏱ Servicio terminado a las ${esc(horaCol(fin.creado_en))} · duración ${esc(duracion(inicioIso, fin.creado_en))} desde el diagnóstico.</div>`
+        : `<button type="button" id="btnFinServicio" style="width:100%; background:#1b5e20; color:#fff; border:none; padding:14px; border-radius:10px; font-weight:bold; cursor:pointer; margin-bottom:10px;">⏱ TERMINÉ EL SERVICIO</button>`;
     box.innerHTML = `
         <div style="padding:12px; border-radius:12px; border:1px solid var(--border-gold); background:#fffafd;">
+            ${bloqueFin}
             <h4 style="color:var(--gold-dark); margin:0 0 4px;">NOTAS ADICIONALES</h4>
             <p style="font-size:0.72rem; color:#777; margin:0 0 8px;">La ficha original no se modifica. Cada nota queda con su fecha y hora.</p>
             <div style="display:grid; gap:8px;">${lista}</div>
@@ -1066,6 +1105,19 @@ async function pintarNotas(ficha) {
                 <button type="button" id="btnAgregarNota" style="background:var(--gold-gradient); color:white; border:none; padding:12px; border-radius:10px; font-weight:bold; cursor:pointer;">AGREGAR NOTA</button>
             </div>
         </div>`;
+    const btnFin = document.getElementById('btnFinServicio');
+    if (btnFin) btnFin.onclick = async () => {
+        if (!confirm('¿Marcar que el servicio terminó ahora? Queda la hora y no se puede cambiar.')) return;
+        btnFin.disabled = true; btnFin.textContent = '⌛ GUARDANDO…';
+        try {
+            await agregarNota(ficha.consecutivo, `${MARCA_FIN} · duración ${duracion(inicioIso, new Date())} desde el diagnóstico`, null, ficha.id_cliente, localStorage.getItem('julie_user_name') || '');
+            await pintarNotas(ficha);
+        } catch (e) {
+            console.error(e);
+            alert('No se pudo guardar la hora: ' + (e.message || '') + (/sin permiso/.test(e.message || '') ? '\nLa tablet solo puede anotar fichas de HOY de su sede.' : ''));
+            btnFin.disabled = false; btnFin.textContent = '⏱ TERMINÉ EL SERVICIO';
+        }
+    };
     document.getElementById('btnAgregarNota').onclick = async () => {
         const btn = document.getElementById('btnAgregarNota');
         const texto = document.getElementById('notaTexto').value.trim();
@@ -1304,7 +1356,9 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         const huella = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(b => b.toString(16).padStart(2, '0')).join('');
         const marcado = (id) => !!document.getElementById(id)?.checked;
         cleanData.consent_evidencia = JSON.stringify({
-            version_texto: '2026-12-10-v3-garantia-por-servicio-pendiente-abogado',
+            version_texto: '2026-12-11-v4-precio-y-alergias-pendiente-abogado',
+            plan_acordado: (() => { const p = planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo, texto_visto: document.getElementById('resumenFirma')?.innerText || '' }; })(),
+            tiempos: { inicio_diagnostico_iso: document.getElementById('horaInicioInput')?.value || null, firma_clienta_iso: new Date().toISOString() },
             huella_texto_sha256: await huella(textoConsent),
             fecha_hora_iso: new Date().toISOString(),
             dispositivo: navigator.userAgent,

@@ -58,6 +58,8 @@ window.guardarClaveNueva = async () => {
         await getDb().auth.signOut();
         ['julie_session', 'julie_role'].forEach((k) => localStorage.removeItem(k));
         $('claveNueva1').value = ''; $('claveNueva2').value = '';
+        window.__recuperandoClave = false;
+        history.replaceState(null, '', location.pathname);
         mostrar('claveNuevaBox', false); mostrar('loginForm', true);
         aviso('loginError', 'Contraseña cambiada. Entra con tu correo y la contraseña nueva.', true);
     } catch (e) {
@@ -74,10 +76,15 @@ function abrirClaveNueva() {
     mostrar('loginForm', false); mostrar('recuperarBox', false); mostrar('loginError', false); mostrar('claveNuevaBox', true);
 }
 
-// El enlace del correo vuelve a la app con "type=recovery": se pide la contraseña nueva antes de dejar entrar.
-const vieneDeEnlace = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
+window.abrirClaveNueva = abrirClaveNueva;
+
+// El enlace del correo vuelve a la app con "type=recovery" (o con ?code= en el flujo PKCE): se pide la contraseña nueva antes de dejar entrar.
+// 11-dic: antes, si el PC tenía una sesión guardada, la app entraba directo al panel y tapaba esta pantalla.
+const vieneDeEnlace = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search) || /[?&]code=/.test(location.search);
 if (!MODO_ABIERTO && getDb()) {
-    getDb().auth.onAuthStateChange((evento) => { if (evento === 'PASSWORD_RECOVERY') abrirClaveNueva(); });
+    getDb().auth.onAuthStateChange((evento) => {
+        if (evento === 'PASSWORD_RECOVERY') { window.__recuperandoClave = true; abrirClaveNueva(); }
+    });
 }
 if (vieneDeEnlace) {
     window.__recuperandoClave = true;

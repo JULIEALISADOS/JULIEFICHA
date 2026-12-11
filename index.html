@@ -123,7 +123,7 @@
                         <h1>FICHA TÉCNICA JULIE</h1>
                         <p>Diagnóstico Profesional Capilar</p>
                     </div>
-                    <span class="version-badge">v18.11 · 10-dic</span>
+                    <span class="version-badge">v18.14 · 11-dic</span>
                 </div>
                 <div class="header-actions">
                     <button type="button" id="headerHistoryBtn" class="btn-refresh hidden" onclick="triggerQuickHistory()" title="Ver Historial de la Cliente" style="background:var(--gold-primary); color:white; border:none;">
@@ -409,6 +409,14 @@
                             <button type="button" class="chip" onclick="setChip('porcentaje', '50%')">50%</button>
                         </div></div>
                         <div class="form-group full-width"><label class="required">TÉCNICA</label><input type="hidden" id="tecnicaInput" required><div class="chip-group"><button type="button" class="chip" onclick="setChip('tecnica', 'Completa')">Completa</button><button type="button" class="chip" onclick="setChip('tecnica', 'Mixta')">Mixta</button></div></div>
+                        <!-- 11-dic-2026: precio acordado (la clienta lo ve en su plan antes de firmar) y hora de inicio -->
+                        <div class="form-group full-width" id="valorBox" style="padding:14px; border:1px solid var(--border-gold); border-radius:14px; background:#fff;">
+                            <p class="cat-label">VALOR ACORDADO CON LA CLIENTA</p>
+                            <div class="form-group"><label class="required">VALOR TOTAL DEL SERVICIO (COP)</label><input type="text" name="valor_acordado" id="valorAcordadoInput" inputmode="numeric" placeholder="Ej.: 250.000" required oninput="formatearPesos(this)"></div>
+                            <div class="form-group"><label class="required">¿INCLUYE RECARGO POR CABELLO LARGO O ABUNDANTE?</label><input type="hidden" name="recargo_largo" id="recargoInput" required><div class="chip-group"><button type="button" class="chip" onclick="setChip('recargo', 'Si')">Sí</button><button type="button" class="chip" onclick="setChip('recargo', 'No')">No</button></div></div>
+                            <div class="form-group"><label>ABONO YA RECIBIDO (COP, OPCIONAL)</label><input type="text" name="abono_recibido" id="abonoInput" inputmode="numeric" placeholder="0" oninput="formatearPesos(this)"></div>
+                            <input type="hidden" name="hora_inicio_diag" id="horaInicioInput">
+                        </div>
                         <div class="form-group full-width"><label>PRODUCTOS Y NOTAS DE LA TÉCNICA (OPCIONAL)</label><textarea name="tecnica_utilizada" rows="2" placeholder="Ej.: productos usados, secciones, observaciones"></textarea><p class="tecnica-hint">Puedes dictar con el micrófono del teclado.</p></div>
                         <div class="photo-grid full-width">
                             <div class="form-group"><label class="required">ANTES</label><input type="file" id="fotoAntesInput" accept="image/*" onchange="previewImage(this, 'previewAntes')" required><div id="previewAntes" class="img-preview"></div></div>
@@ -455,7 +463,7 @@
 
                         <p><strong>5. EXONERACIÓN DE RESPONSABILIDAD:</strong> El cliente reconoce y acepta que los resultados del procedimiento pueden variar según su tipo de cabello, historial de tratamientos previos y cuidados posteriores. Julie Alisados no será responsable por resultados insatisfactorios si el cliente no sigue las recomendaciones proporcionadas.</p>
 
-                        <p><strong>8. CONTRAINDICACIONES Y RIESGOS:</strong> Declaro que no tengo antecedentes de alergias a productos capilares, dermatitis severa, caída de cabello patológica o tratamientos recientes que puedan afectar los resultados. En caso de omitir información relevante, Julie Alisados no será responsable de los efectos adversos.</p>
+                        <p><strong>8. CONTRAINDICACIONES Y RIESGOS:</strong> <span id="consentAlergiasTxt">Declaro que no tengo antecedentes de alergias a productos capilares, dermatitis severa, caída de cabello patológica o tratamientos recientes que puedan afectar los resultados.</span> En caso de omitir información relevante, Julie Alisados no será responsable de los efectos adversos.</p>
 
                         <p><strong>9. AUTORIZACIÓN PARA TRATAMIENTO DE DATOS PERSONALES (LEY 1581 DE 2012):</strong> Autorizo expresamente a Julie Alisados a recopilar, almacenar y tratar mis datos personales conforme a la Ley 1581 de 2012, con el fin de realizar seguimiento al procedimiento, contacto posterior y mejora en la calidad del servicio.</p>
 
@@ -712,7 +720,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=10.6"></script>
+    <script type="module" src="js/app.js?v=10.9"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

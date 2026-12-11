@@ -210,6 +210,17 @@ export async function generatePDF(opciones = {}) {
         h2 = drawField('Estilista', getVal('estilista_responsable'), col2, 80);
         y += Math.max(h1, h2);
 
+        // 11-dic-2026: valor acordado que la clienta vio antes de firmar (de la prueba guardada o del formulario en curso)
+        {
+            const pa = evid?.plan_acordado || (window.planAcordado ? (() => { const p = window.planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo }; })() : null);
+            const cop = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
+            if (pa && pa.valor_cop) {
+                h1 = drawField('Valor total acordado', cop(pa.valor_cop) + (pa.incluye_recargo_largo_abundante ? ' (incluye recargo largo/abundante)' : ''), col1, 80);
+                h2 = drawField('Abono / Saldo', pa.abono_cop ? `${cop(pa.abono_cop)} / ${cop(pa.saldo_cop)}` : 'Sin abono', col2, 80);
+                y += Math.max(h1, h2);
+            }
+        }
+
         y += drawField('Técnica/Productos', getVal('tecnica_utilizada'), col1, pageWidth - 40);
 
         // --- NUEVA SECCIÓN: RECOMENDACIÓN DE PRODUCTOS JULIE ALISADOS (BOOST VENTAS) ---
