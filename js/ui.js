@@ -69,6 +69,8 @@ export function setChip(p, v, multi = false) {
 
     const group = input.closest('.form-group');
     if (group && input.value) group.classList.remove('error');
+    // 11-dic: el precio sugerido se recalcula cuando cambia algo que lo afecta (servicio, largo, recargo, Addi, densidad, patrón)
+    if (['procedimiento', 'longitud', 'recargo', 'addi', 'densidad'].includes(p)) window.recalcularPrecio?.();
 }
 
 export function previewImage(input, previewId) {
@@ -96,6 +98,13 @@ export function validateStep(idx, steps) {
         // 11-dic (auditoría de GPT): un abono mayor que el valor mostraba saldo $0 sin avisar el exceso
         const n = (id) => Number(String(document.getElementById(id)?.value || '').replace(/\D/g, '')) || 0;
         const valor = n('valorAcordadoInput'), abono = n('abonoInput');
+        // 11-dic: si la ficha sugirió un precio y el valor es otro, hay que decir por qué (queda en la prueba del consentimiento)
+        const sug = window.__precioSugerido;
+        if (sug && valor > 0 && valor !== sug && !document.getElementById('motivoPrecioInput')?.value) {
+            document.getElementById('motivoPrecioGroup')?.classList.add('error');
+            alert('⚠️ El valor ($' + valor.toLocaleString('es-CO') + ') es distinto al sugerido ($' + sug.toLocaleString('es-CO') + '). Elige por qué en "¿Por qué el valor es distinto?".');
+            return false;
+        }
         if (valor > 0 && abono > valor) {
             document.getElementById('abonoInput')?.closest('.form-group')?.classList.add('error');
             alert('⚠️ El abono ($' + abono.toLocaleString('es-CO') + ') es mayor que el valor del servicio ($' + valor.toLocaleString('es-CO') + '). Revisa las cifras.');

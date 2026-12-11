@@ -12,6 +12,7 @@ import { consentimientoPara, VERSION_CONSENTIMIENTO } from './consentimiento.js'
 import { renderClinica, abrirClinicaDe } from './historia-ui.js';
 import { initOtp, resetOtp, otpVerificado, getOtpEvidencia, OTP_OBLIGATORIO } from './otp.js';
 import { guardarBorrador, leerBorrador, borrarBorrador, aplicarBorrador, textoOferta } from './borrador.js';
+import { cargarPrecios, sugerirPrecio } from './precios.js';
 
 const form = document.getElementById('fichaForm');
 const steps = Array.from(document.querySelectorAll('.step'));
@@ -356,6 +357,7 @@ function updateStep(direction) {
         const g = pintarGarantia();
         if (currentStep === 6) pintarResumenFirma(g.corto);
         window.ajustarCamposPorServicio?.(); // también tras recuperar un borrador
+        if (currentStep === 5) window.recalcularPrecio?.();
     }
     if (currentStep === 5 || currentStep === 6) {
         // Marketing: AddPaymentInfo en TikTok al llegar a firmas
@@ -396,7 +398,61 @@ window.verHistoriaClinica = (doc) => { abrirClinicaDe(doc); switchTab('clinica')
 // 11-dic-2026: valor acordado, recargo y abono (la clienta los ve antes de firmar y quedan en la prueba del consentimiento)
 const soloDigitos = (s) => String(s || '').replace(/\D/g, '');
 const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
-window.formatearPesos = (el) => { const d = soloDigitos(el.value); el.value = d ? Number(d).toLocaleString('es-CO') : ''; };
+window.formatearPesos = (el) => { const d = soloDigitos(el.value); el.value = d ? Number(d).toLocaleString('es-CO') : ''; if (el.id === 'valorAcordadoInput') window.actualizarMotivoPrecio?.(); };
+
+// 11-dic-2026 (idea del Director): PRECIO SUGERIDO según servicio, largo (puntos del cuerpo como en la web), recargo, afro y Addi.
+// La ficha sugiere; la estilista confirma o cambia (y dice por qué). Ver js/precios.js.
+let __tablaPrecios = null;
+window.actualizarMotivoPrecio = () => {
+    const sug = window.__precioSugerido;
+    const valor = Number(soloDigitos(document.getElementById('valorAcordadoInput')?.value));
+    const g = document.getElementById('motivoPrecioGroup');
+    if (!g) return;
+    const pide = !!sug && valor > 0 && valor !== sug;
+    g.classList.toggle('hidden', !pide);
+    if (!pide) { const s = document.getElementById('motivoPrecioInput'); if (s) s.value = ''; g.classList.remove('error'); }
+};
+window.usarPrecioSugerido = () => {
+    const sug = window.__precioSugerido; const el = document.getElementById('valorAcordadoInput');
+    if (!sug || !el) return;
+    el.value = Number(sug).toLocaleString('es-CO'); el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.closest('.form-group')?.classList.remove('error');
+    window.actualizarMotivoPrecio();
+};
+window.recalcularPrecio = async () => {
+    const box = document.getElementById('precioSugeridoBox');
+    if (!box) return;
+    try {
+        if (!__tablaPrecios) __tablaPrecios = await cargarPrecios();
+        const v = (id) => (document.getElementById(id)?.value || '').trim();
+        const procs = v('procedimientoInput').split(',').map((s) => s.trim()).filter(Boolean);
+        const afro = /^4/.test(v('hairTypeInput'));
+        const addi = v('addiInput') === 'Si';
+        const auto = v('densidadInput') === 'Abundante' || v('longitudInput') === 'Debajo de la cintura';
+        // El recargo lo propone el diagnóstico (abundante o debajo de la cintura); si la estilista lo cambia, manda lo suyo
+        if (procs.length && (!v('recargoInput') || v('recargoInput') === window.__recargoAutoValor)) {
+            const nuevo = auto ? 'Si' : 'No';
+            if (v('recargoInput') !== nuevo) { window.__recargoAutoValor = nuevo; window.setChip('recargo', nuevo); return; }
+            window.__recargoAutoValor = nuevo;
+        }
+        const r = sugerirPrecio(__tablaPrecios, { procedimientos: procs, longitud: v('longitudInput'), recargo: v('recargoInput') === 'Si', afro, addi });
+        const completo = r.aplica && r.total != null && !r.sinPrecio.length;
+        window.__precioSugerido = completo ? r.total : null;
+        window.__precioInfo = completo ? { fuente: r.fuente, version: r.version, lineas: r.lineas } : null;
+        if (!procs.length) { box.classList.add('hidden'); box.innerHTML = ''; }
+        else {
+            const pesosTxt = (n) => '$' + Number(n).toLocaleString('es-CO');
+            const lineas = r.lineas.map((l) => `<div style="display:flex; justify-content:space-between; gap:10px;"><span>${esc(l.servicio)}${l.nota ? ` <span style="color:#777;">(${esc(l.nota)})</span>` : ''}</span><strong>${pesosTxt(l.precio)}</strong></div>`).join('');
+            const avisos = r.avisos.map((a) => `<div style="color:#8a5a00; margin-top:6px;">⚠️ ${esc(a)}</div>`).join('');
+            const falta = !v('longitudInput') && procs.some((s) => (__tablaPrecios.servicios[s] || {}).por_largo) ? '<div style="color:#8a5a00; margin-top:6px;">⚠️ Falta el largo del cabello (paso 2) para calcular el alisado.</div>' : '';
+            box.innerHTML = (lineas ? `<strong style="color:#1b5e20;">PRECIO SUGERIDO</strong>${lineas}` : '<strong style="color:#8a5a00;">SIN PRECIO SUGERIDO</strong>')
+                + (completo ? `<div style="display:flex; justify-content:space-between; margin-top:6px; padding-top:6px; border-top:1px solid #cfe8d3;"><strong>Total sugerido</strong><strong>${pesosTxt(r.total)}</strong></div><button type="button" onclick="usarPrecioSugerido()" style="margin-top:8px; width:100%; background:#1b5e20; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:bold; cursor:pointer;">USAR ${pesosTxt(r.total)}</button><div style="color:#777; margin-top:6px; font-size:0.72rem;">Fuente: ${esc(r.fuente)} · tabla ${esc(r.version)}. Tú confirmas o cambias el valor.</div>` : '')
+                + avisos + falta;
+            box.classList.remove('hidden');
+        }
+        window.actualizarMotivoPrecio();
+    } catch (e) { console.warn('precio sugerido', e); }
+};
 function planAcordado() {
     const valor = Number(soloDigitos(document.getElementById('valorAcordadoInput')?.value));
     const abono = Number(soloDigitos(document.getElementById('abonoInput')?.value));
@@ -519,6 +575,9 @@ function limpiarFormulario() {
     const lbl = document.getElementById('hairTypeSelectedLabel'); if (lbl) lbl.innerText = 'Ningún patrón seleccionado';
     const fl = document.getElementById('currentFolioNum'); if (fl) fl.innerText = 'se asigna al guardar';
     document.getElementById('alergiasDescGroup')?.classList.add('hidden');
+    window.__precioSugerido = null; window.__precioInfo = null; window.__recargoAutoValor = null;
+    document.getElementById('precioSugeridoBox')?.classList.add('hidden');
+    document.getElementById('motivoPrecioGroup')?.classList.add('hidden');
     document.getElementById('clinicalBackgroundArea')?.classList.add('hidden');
     document.getElementById('motivoVisitaGroup')?.classList.add('hidden');
     document.getElementById('headerHistoryBtn')?.classList.add('hidden');
@@ -1490,7 +1549,7 @@ if (saveBtn) saveBtn.addEventListener('click', async () => {
         cleanData.consent_evidencia = JSON.stringify({
             version_texto: VERSION_CONSENTIMIENTO,
             consentimiento_para: consentimientoPara(cleanData.procedimiento).etiquetas,
-            plan_acordado: (() => { const p = planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo, texto_visto: document.getElementById('resumenFirma')?.innerText || '' }; })(),
+            plan_acordado: (() => { const p = planAcordado(); return { valor_cop: p.valor, incluye_recargo_largo_abundante: p.recargo === 'Si', abono_cop: p.abono, saldo_cop: p.saldo, valor_sugerido_cop: window.__precioSugerido || null, precio_fuente: window.__precioInfo ? `${window.__precioInfo.fuente} · tabla ${window.__precioInfo.version}` : null, motivo_diferencia: document.getElementById('motivoPrecioInput')?.value || null, paga_con_addi: document.getElementById('addiInput')?.value === 'Si', texto_visto: document.getElementById('resumenFirma')?.innerText || '' }; })(),
             tiempos: { inicio_diagnostico_iso: document.getElementById('horaInicioInput')?.value || null, firma_clienta_iso: new Date().toISOString() },
             huella_texto_sha256: await huella(textoConsent),
             fecha_hora_iso: new Date().toISOString(),

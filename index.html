@@ -123,7 +123,7 @@
                         <h1>FICHA TÉCNICA JULIE</h1>
                         <p>Diagnóstico Profesional Capilar</p>
                     </div>
-                    <span class="version-badge">v18.24 · 11-dic</span>
+                    <span class="version-badge">v18.25 · 11-dic</span>
                 </div>
                 <div class="header-actions">
                     <button type="button" id="headerHistoryBtn" class="btn-refresh hidden" onclick="triggerQuickHistory()" title="Ver Historial de la Cliente" style="background:var(--gold-primary); color:white; border:none;">
@@ -319,7 +319,7 @@
                             </div>
                             <p id="hairTypeSelectedLabel" class="selected-detail-text">Ningún patrón seleccionado</p>
                         </div>
-                        <div class="form-group full-width"><label class="required">LONGITUD</label><input type="hidden" name="longitud" id="longitudInput" required><div class="chip-group"><button type="button" class="chip" onclick="setChip('longitud', 'Corto')">Corto</button><button type="button" class="chip" onclick="setChip('longitud', 'Medio')">Medio</button><button type="button" class="chip" onclick="setChip('longitud', 'Largo')">Largo</button><button type="button" class="chip" onclick="setChip('longitud', 'Extralargo')">Extralargo</button></div></div>
+                        <div class="form-group full-width"><label class="required">LONGITUD (hasta dónde llega el cabello, estirado)</label><input type="hidden" name="longitud" id="longitudInput" required><div class="chip-group"><button type="button" class="chip" onclick="setChip('longitud', 'Hasta la axila')">Hasta la axila</button><button type="button" class="chip" onclick="setChip('longitud', 'Mitad de espalda')">Mitad de espalda</button><button type="button" class="chip" onclick="setChip('longitud', 'Hasta la cintura')">Hasta la cintura</button><button type="button" class="chip" onclick="setChip('longitud', 'Debajo de la cintura')">Debajo de la cintura</button></div><p class="tecnica-hint">Igual que en la web: el largo define el precio. Más corto que la axila cuenta como "hasta la axila".</p></div>
                         <div class="hair-states-grid">
                             <div class="form-group"><label class="required">CRECIMIENTO</label><input type="hidden" name="estado_crecimiento" id="crecimientoInput" required><div class="chip-group-mini"><button type="button" class="chip-sm" onclick="setChip('crecimiento', 'Natural', true)">Natural</button><button type="button" class="chip-sm" onclick="setChip('crecimiento', 'Tinturado', true)">Tinturado</button><button type="button" class="chip-sm" onclick="setChip('crecimiento', 'Decolorado', true)">Decolorado</button><button type="button" class="chip-sm" onclick="setChip('crecimiento', 'Horquilla', true)">Horquilla</button><button type="button" class="chip-sm" onclick="setChip('crecimiento', 'Alisado', true)">Alisado</button></div></div>
                             <div class="form-group"><label class="required">MEDIOS</label><input type="hidden" name="estado_medios" id="mediosInput" required><div class="chip-group-mini"><button type="button" class="chip-sm" onclick="setChip('medios', 'Natural', true)">Natural</button><button type="button" class="chip-sm" onclick="setChip('medios', 'Tinturado', true)">Tinturado</button><button type="button" class="chip-sm" onclick="setChip('medios', 'Decolorado', true)">Decolorado</button><button type="button" class="chip-sm" onclick="setChip('medios', 'Horquilla', true)">Horquilla</button><button type="button" class="chip-sm" onclick="setChip('medios', 'Alisado', true)">Alisado</button></div></div>
@@ -413,8 +413,11 @@
                         <!-- 11-dic-2026: precio acordado (la clienta lo ve en su plan antes de firmar) y hora de inicio -->
                         <div class="form-group full-width" id="valorBox" style="padding:14px; border:1px solid var(--border-gold); border-radius:14px; background:#fff;">
                             <p class="cat-label">VALOR ACORDADO CON LA CLIENTA</p>
+                            <div id="precioSugeridoBox" class="hidden" style="padding:12px; border-radius:12px; background:#f3faf4; border:1px solid #cfe8d3; margin-bottom:12px; font-size:0.85rem;"></div>
+                            <div class="form-group"><label>¿PAGARÁ CON ADDI? (cambia el precio: tarifa regular)</label><input type="hidden" name="pago_addi" id="addiInput"><div class="chip-group"><button type="button" class="chip" onclick="setChip('addi', 'Si')">Sí</button><button type="button" class="chip" onclick="setChip('addi', 'No')">No</button></div></div>
                             <div class="form-group"><label class="required">VALOR TOTAL DEL SERVICIO (COP)</label><input type="text" name="valor_acordado" id="valorAcordadoInput" inputmode="numeric" placeholder="Ej.: 250.000" required oninput="formatearPesos(this)"></div>
                             <div class="form-group"><label class="required">¿INCLUYE RECARGO POR CABELLO LARGO O ABUNDANTE?</label><input type="hidden" name="recargo_largo" id="recargoInput" required><div class="chip-group"><button type="button" class="chip" onclick="setChip('recargo', 'Si')">Sí</button><button type="button" class="chip" onclick="setChip('recargo', 'No')">No</button></div></div>
+                            <div id="motivoPrecioGroup" class="form-group hidden"><label>¿POR QUÉ EL VALOR ES DISTINTO AL SUGERIDO?</label><select name="motivo_precio" id="motivoPrecioInput"><option value="">Elige el motivo…</option><option>Promoción o acuerdo autorizado por el Director</option><option>Cabello afro o pago con Addi (tarifa regular)</option><option>Servicio o largo que la tabla no cubre</option><option>Corrección del precio sugerido</option><option>Otro (lo explico en una nota)</option></select></div>
                             <div class="form-group"><label>ABONO YA RECIBIDO (COP, OPCIONAL)</label><input type="text" name="abono_recibido" id="abonoInput" inputmode="numeric" placeholder="0" oninput="formatearPesos(this)"></div>
                             <input type="hidden" name="hora_inicio_diag" id="horaInicioInput">
                         </div>
@@ -723,7 +726,7 @@
         </div>
     </div>
 
-    <script type="module" src="js/app.js?v=11.9"></script>
+    <script type="module" src="js/app.js?v=12.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
